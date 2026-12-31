@@ -1,4 +1,4 @@
-# TU_AI_BUOC_12_NHU_MUSE - nhac viec, muc tieu, tao tai lieu, doc trang web, che do
+# TU_AI_BUOC_15_GOI_DIEN - tro chuyen bang giong noi lien tuc
 import ast
 import base64
 import io
@@ -626,137 +626,206 @@ HTML = r"""
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TU AI - Trợ lý AI cá nhân</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, "Segoe UI", Arial, sans-serif;
-         background: radial-gradient(1200px 600px at 50% -10%, #164e63 0%, #0f172a 55%);
-         color: #e2e8f0; min-height: 100vh; }
-  header { position: sticky; top: 0; z-index: 10; padding: 12px 20px;
-           background: rgba(15,23,42,.85); backdrop-filter: blur(10px);
-           border-bottom: 1px solid rgba(148,163,184,.18);
-           display: flex; justify-content: space-between; align-items: center; }
-  .brand { display: flex; align-items: center; gap: 12px; }
-  .logo { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
-          background: linear-gradient(135deg, #38bdf8, #818cf8); color: #fff;
-          font-weight: 800; font-size: 15px; box-shadow: 0 6px 18px rgba(56,189,248,.35); }
-  .brand h1 { margin: 0; font-size: 19px; letter-spacing: .3px; }
-  .brand p { margin: 1px 0 0; font-size: 12.5px; color: #94a3b8; }
+  :root {
+    --bg: #0a0e14; --panel: #11161f; --panel2: #171e2a;
+    --line: rgba(148,163,184,.14); --text: #e8edf5; --muted: #8b98ad;
+    --accent1: #22d3ee; --accent2: #818cf8;
+  }
+  body { margin: 0; color: var(--text); min-height: 100vh;
+         font-family: "Be Vietnam Pro", system-ui, "Segoe UI", Arial, sans-serif;
+         background:
+           radial-gradient(900px 480px at 85% -10%, rgba(129,140,248,.16), transparent 60%),
+           radial-gradient(800px 460px at 10% -10%, rgba(34,211,238,.13), transparent 60%),
+           var(--bg);
+         padding-left: 272px; }
+  header { position: sticky; top: 0; z-index: 10; padding: 14px 22px;
+           background: rgba(10,14,20,.72); backdrop-filter: blur(14px);
+           border-bottom: 1px solid var(--line);
+           display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .brand { display: flex; align-items: center; gap: 13px; margin-right: auto; }
+  .logo { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center;
+          background: linear-gradient(135deg, var(--accent1), var(--accent2)); color: #fff;
+          font-weight: 800; font-size: 15px; letter-spacing: .5px;
+          box-shadow: 0 8px 24px rgba(56,189,248,.35); }
+  .brand h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: .2px;
+              background: linear-gradient(90deg, #fff, #a5b4fc);
+              -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .brand p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
   .dot-live { display:inline-block; width:8px; height:8px; border-radius:50%;
-              background:#34d399; margin-right:5px; }
-  #new { padding: 8px 14px; border: 1px solid rgba(148,163,184,.35); border-radius: 999px;
-         background: transparent; color: #e2e8f0; cursor: pointer; font-size: 13.5px; }
-  #new:hover { background: rgba(148,163,184,.12); }
-  #mode { padding: 8px 10px; border-radius: 999px; margin-right: 8px;
-          border: 1px solid rgba(148,163,184,.35); background: rgba(30,41,59,.9);
-          color: #e2e8f0; font-size: 13.5px; cursor: pointer; }
-  .todo { display: flex; gap: 8px; align-items: flex-start; padding: 6px 10px;
-          font-size: 14px; color: #cbd5e1; cursor: pointer; }
-  .todo.done span { text-decoration: line-through; color: #64748b; }
-  #banner { position: fixed; top: 76px; right: 16px; z-index: 50; max-width: 320px;
-            background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff;
-            padding: 14px 16px; border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.45);
-            display: none; font-size: 14.5px; line-height: 1.5; }
-  #chat { max-width: 840px; margin: 0 auto; padding: 24px 16px 170px; }
-  .row { display: flex; gap: 10px; margin: 14px 0; align-items: flex-start; }
+              background:#34d399; margin-right:6px;
+              box-shadow: 0 0 0 3px rgba(52,211,153,.18); }
+  #new, #mode { padding: 9px 15px; border: 1px solid var(--line); border-radius: 999px;
+         background: rgba(23,30,42,.8); color: var(--text); cursor: pointer; font-size: 13.5px;
+         font-family: inherit; transition: .15s; }
+  #new:hover, #mode:hover { border-color: rgba(129,140,248,.55); background: var(--panel2); }
+  #chat { max-width: 800px; margin: 0 auto; padding: 30px 18px 190px; }
+  .row { display: flex; gap: 12px; margin: 20px 0; align-items: flex-start; }
   .row.user { justify-content: flex-end; }
-  .avatar { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%;
+  .avatar { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 11px;
             display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #fff;
-            background: linear-gradient(135deg, #38bdf8, #818cf8); margin-top: 2px; }
-  .msg { padding: 12px 16px; border-radius: 18px; line-height: 1.6; max-width: 82%;
+            background: linear-gradient(135deg, var(--accent1), var(--accent2));
+            box-shadow: 0 6px 16px rgba(56,189,248,.3); margin-top: 1px; }
+  .msg { padding: 13px 17px; border-radius: 20px; line-height: 1.68; max-width: 84%;
          word-wrap: break-word; overflow-wrap: anywhere; font-size: 15.5px;
-         animation: hien .25s ease; }
-  @keyframes hien { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
-  .user .msg { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff;
-               border-bottom-right-radius: 6px; white-space: pre-wrap; }
-  .ai .msg { background: rgba(30,41,59,.92); border: 1px solid rgba(148,163,184,.16);
-             border-bottom-left-radius: 6px; }
-  .msg p { margin: 0 0 8px; } .msg p:last-child { margin-bottom: 0; }
-  .msg h3, .msg h4 { margin: 10px 0 6px; font-size: 16px; }
-  .msg ul, .msg ol { margin: 6px 0 8px; padding-left: 22px; }
-  .msg li { margin: 3px 0; }
-  .msg code { background: rgba(56,189,248,.16); color: #7dd3fc; padding: 1px 6px;
-              border-radius: 6px; font-size: 13.5px; }
-  .msg pre { background: #020617; border: 1px solid rgba(148,163,184,.2);
-             padding: 12px 14px; border-radius: 12px; overflow-x: auto; }
+         animation: hien .3s ease; }
+  @keyframes hien { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+  .user .msg { background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff;
+               border-bottom-right-radius: 7px; white-space: pre-wrap;
+               box-shadow: 0 10px 26px rgba(79,70,229,.32); }
+  .ai .msg { background: rgba(23,30,42,.88); border: 1px solid var(--line);
+             border-bottom-left-radius: 7px; }
+  .msg p { margin: 0 0 9px; } .msg p:last-child { margin-bottom: 0; }
+  .msg h3, .msg h4 { margin: 12px 0 7px; font-size: 16.5px; }
+  .msg ul, .msg ol { margin: 7px 0 9px; padding-left: 23px; }
+  .msg li { margin: 4px 0; }
+  .msg code { background: rgba(34,211,238,.14); color: #67e8f9; padding: 1px 7px;
+              border-radius: 7px; font-size: 13.5px;
+              font-family: "Cascadia Code", Consolas, monospace; }
+  .msg pre { background: #05080e; border: 1px solid var(--line);
+             padding: 14px 16px; border-radius: 14px; overflow-x: auto; }
   .msg pre code { background: none; color: #e2e8f0; padding: 0; }
   .msg a { color: #38bdf8; }
-  .copy { margin-top: 6px; background: none; border: 0; color: #64748b;
-          font-size: 12px; cursor: pointer; padding: 2px 0; }
-  .copy:hover { color: #94a3b8; }
+  .copy { margin-top: 7px; background: none; border: 0; color: #5b6b82;
+          font-size: 12.5px; cursor: pointer; padding: 2px 0; font-family: inherit; }
+  .copy:hover { color: #a5b4fc; }
   .typing span { display: inline-block; width: 7px; height: 7px; margin-right: 4px;
                  border-radius: 50%; background: #94a3b8; animation: nhay 1s infinite; }
   .typing span:nth-child(2) { animation-delay: .15s; }
   .typing span:nth-child(3) { animation-delay: .3s; }
   @keyframes nhay { 0%,60%,100% { transform: translateY(0); opacity:.5; }
                     30% { transform: translateY(-5px); opacity:1; } }
-  #chips { max-width: 840px; margin: 0 auto; padding: 0 16px 10px;
-           display: flex; flex-wrap: wrap; gap: 8px; }
-  .chip { padding: 7px 13px; border-radius: 999px; cursor: pointer; font-size: 13.5px;
-          border: 1px solid rgba(56,189,248,.4); color: #7dd3fc; background: rgba(2,132,199,.12); }
-  .chip:hover { background: rgba(2,132,199,.28); }
-  #bar-wrap { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px 16px;
-              background: linear-gradient(transparent, #0f172a 35%); }
-  #bar { max-width: 840px; margin: 0 auto; display: flex; gap: 10px; align-items: flex-end;
-         background: rgba(30,41,59,.95); border: 1px solid rgba(148,163,184,.28);
-         border-radius: 22px; padding: 8px 8px 8px 18px;
-         box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+  #chips { max-width: 800px; margin: 0 auto; padding: 0 18px 12px;
+           display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .chip { padding: 13px 16px; border-radius: 16px; cursor: pointer; font-size: 14px;
+          text-align: left; font-family: inherit; line-height: 1.45;
+          border: 1px solid var(--line); color: #c7d2e4;
+          background: rgba(23,30,42,.75); transition: .15s; }
+  .chip:hover { border-color: rgba(129,140,248,.6); background: var(--panel2);
+                transform: translateY(-1px); }
+  #bar-wrap { position: fixed; left: 272px; right: 0; bottom: 0; padding: 12px 18px 18px;
+              background: linear-gradient(transparent, var(--bg) 38%); }
+  #bar { max-width: 800px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end;
+         background: rgba(23,30,42,.96); border: 1px solid rgba(148,163,184,.24);
+         border-radius: 26px; padding: 8px;
+         box-shadow: 0 18px 44px rgba(0,0,0,.5);
+         transition: border-color .15s, box-shadow .15s; }
+  #bar:focus-within { border-color: rgba(129,140,248,.65);
+                      box-shadow: 0 18px 44px rgba(0,0,0,.5), 0 0 0 4px rgba(129,140,248,.14); }
   #input { flex: 1; border: 0; outline: 0; resize: none; background: transparent;
-           color: #e2e8f0; font: inherit; font-size: 15.5px; line-height: 1.45;
-           max-height: 140px; padding: 7px 0; }
-  #send { flex: 0 0 auto; width: 42px; height: 42px; border: 0; border-radius: 50%;
-          background: linear-gradient(135deg, #38bdf8, #2563eb); color: #fff;
-          font-size: 18px; cursor: pointer; }
-  #send:disabled { opacity: .45; cursor: wait; }
-  #attach { flex: 0 0 auto; width: 42px; height: 42px; border: 0; border-radius: 50%;
-            background: rgba(148,163,184,.15); color: #e2e8f0; font-size: 18px; cursor: pointer; }
-  #attach:hover { background: rgba(148,163,184,.3); }
-  #mic { flex: 0 0 auto; width: 42px; height: 42px; border: 0; border-radius: 50%;
-         background: rgba(148,163,184,.15); color: #e2e8f0; font-size: 17px; cursor: pointer; }
-  #mic:hover { background: rgba(148,163,184,.3); }
-  #preview { max-width: 840px; margin: 0 auto; padding: 0 16px; }
-  .file-chip { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 8px;
-               padding: 6px 12px; border-radius: 12px; font-size: 13.5px;
-               background: rgba(30,41,59,.95); border: 1px solid rgba(56,189,248,.45); }
-  .file-chip img { width: 34px; height: 34px; object-fit: cover; border-radius: 8px; }
-  .file-chip button { background: none; border: 0; color: #f87171; cursor: pointer; font-size: 15px; }
-  .msg img.sent { max-width: 260px; border-radius: 12px; display: block; margin-bottom: 6px; }
-  .hint { max-width: 840px; margin: 8px auto 0; text-align: center;
-          font-size: 12px; color: #64748b; }
-  #sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 264px; z-index: 20;
-             background: rgba(2,6,23,.92); border-right: 1px solid rgba(148,163,184,.16);
-             padding: 16px 12px; overflow-y: auto; transition: transform .25s; }
-  #sidebar h2 { font-size: 13px; color: #94a3b8; margin: 14px 6px 8px;
-                text-transform: uppercase; letter-spacing: .6px; }
+           color: var(--text); font: inherit; font-size: 15.5px; line-height: 1.5;
+           max-height: 150px; padding: 9px 6px; }
+  #input::placeholder { color: #64748b; }
+  #send { flex: 0 0 auto; width: 44px; height: 44px; border: 0; border-radius: 50%;
+          background: linear-gradient(135deg, var(--accent1), var(--accent2)); color: #fff;
+          font-size: 18px; cursor: pointer; transition: .15s;
+          box-shadow: 0 8px 20px rgba(56,189,248,.35); }
+  #send:hover { transform: scale(1.06); }
+  #send:disabled { opacity: .45; cursor: wait; transform: none; }
+  #attach, #mic { flex: 0 0 auto; width: 44px; height: 44px; border: 0; border-radius: 50%;
+         background: rgba(148,163,184,.1); color: #cbd5e1; font-size: 17px; cursor: pointer;
+         transition: .15s; }
+  #attach:hover, #mic:hover { background: rgba(148,163,184,.22); }
+  #preview { max-width: 800px; margin: 0 auto; padding: 0 18px; }
+  .file-chip { display: inline-flex; align-items: center; gap: 9px; margin-bottom: 9px;
+               padding: 7px 13px; border-radius: 13px; font-size: 13.5px;
+               background: rgba(23,30,42,.96); border: 1px solid rgba(34,211,238,.45); }
+  .file-chip img { width: 38px; height: 38px; object-fit: cover; border-radius: 9px; }
+  .file-chip button { background: none; border: 0; color: #f87171; cursor: pointer; font-size: 16px; }
+  .msg img.sent { max-width: 280px; border-radius: 14px; display: block; margin-bottom: 7px; }
+  .hint { max-width: 800px; margin: 9px auto 0; text-align: center;
+          font-size: 12px; color: #55647a; }
+  #sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 272px; z-index: 20;
+             background: rgba(9,12,18,.94); border-right: 1px solid var(--line);
+             padding: 18px 13px; overflow-y: auto; transition: transform .25s; }
+  #sidebar h2 { font-size: 11.5px; color: #64748b; margin: 20px 8px 9px;
+                text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
   .conv { display: flex; justify-content: space-between; align-items: center; gap: 6px;
-          padding: 9px 10px; border-radius: 10px; cursor: pointer; font-size: 14px;
-          color: #cbd5e1; }
-  .conv:hover { background: rgba(148,163,184,.12); }
-  .conv.active { background: rgba(2,132,199,.25); color: #fff; }
+          padding: 10px 11px; border-radius: 12px; cursor: pointer; font-size: 14px;
+          color: #b8c4d8; transition: .13s; }
+  .conv:hover { background: rgba(148,163,184,.1); }
+  .conv.active { background: linear-gradient(90deg, rgba(14,165,233,.22), rgba(99,102,241,.22));
+                 color: #fff; }
   .conv span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .conv button { background: none; border: 0; color: #64748b; cursor: pointer; }
+  .conv button { background: none; border: 0; color: #55647a; cursor: pointer; font-size: 15px; }
   .conv button:hover { color: #f87171; }
-  .side-btn { width: 100%; padding: 10px; border-radius: 12px; cursor: pointer;
-              border: 1px solid rgba(56,189,248,.45); background: rgba(2,132,199,.15);
-              color: #7dd3fc; font-size: 14.5px; margin-bottom: 6px; }
-  .side-btn:hover { background: rgba(2,132,199,.3); }
-  body { padding-left: 264px; }
-  #bar-wrap { left: 264px; }
-  #menu { display: none; background: none; border: 0; color: #e2e8f0;
-          font-size: 20px; cursor: pointer; }
-  body.light { background: linear-gradient(180deg, #e0f2fe, #f8fafc); color: #0f172a; }
-  body.light header { background: rgba(255,255,255,.85); }
-  body.light .ai .msg { background: #fff; border-color: #e2e8f0; }
-  body.light #bar { background: #fff; }
-  body.light #input { color: #0f172a; }
-  body.light #sidebar { background: rgba(255,255,255,.95); }
-  body.light .conv { color: #334155; }
-  @media (max-width: 800px) {
+  .side-btn { width: 100%; padding: 11px; border-radius: 13px; cursor: pointer;
+              border: 1px solid rgba(129,140,248,.4);
+              background: linear-gradient(90deg, rgba(14,165,233,.14), rgba(99,102,241,.14));
+              color: #a5b4fc; font-size: 14.5px; margin-bottom: 7px; font-family: inherit;
+              transition: .15s; }
+  .side-btn:hover { background: linear-gradient(90deg, rgba(14,165,233,.26), rgba(99,102,241,.26)); }
+  .todo { display: flex; gap: 9px; align-items: flex-start; padding: 7px 10px;
+          font-size: 14px; color: #b8c4d8; cursor: pointer; border-radius: 10px; }
+  .todo:hover { background: rgba(148,163,184,.08); }
+  .todo input { margin-top: 3px; accent-color: #6366f1; }
+  .todo.done span { text-decoration: line-through; color: #55647a; }
+  #menu { display: none; background: none; border: 0; color: var(--text);
+          font-size: 21px; cursor: pointer; }
+  #banner { position: fixed; top: 82px; right: 18px; z-index: 50; max-width: 330px;
+            background: linear-gradient(135deg, #0284c7, #4f46e5); color: #fff;
+            padding: 15px 17px; border-radius: 16px; box-shadow: 0 16px 40px rgba(0,0,0,.5);
+            display: none; font-size: 14.5px; line-height: 1.55; }
+  body.light { --bg: #f4f6fb; --panel: #ffffff; --panel2: #eef2ff;
+               --line: rgba(100,116,139,.18); --text: #14202f; --muted: #5b6b82;
+               background: linear-gradient(180deg, #e8f2fe, #f7f9fd); }
+  body.light header { background: rgba(255,255,255,.78); }
+  body.light .brand h1 { background: linear-gradient(90deg, #0f172a, #4f46e5);
+                         -webkit-background-clip: text; background-clip: text; }
+  body.light .ai .msg, body.light .chip { background: #fff; color: #24344a; }
+  body.light #bar, body.light .file-chip { background: #fff; }
+  body.light #input { color: #14202f; }
+  body.light #sidebar { background: rgba(255,255,255,.96); }
+  body.light .conv, body.light .todo { color: #334155; }
+  body.light #new, body.light #mode { background: #fff; color: #14202f; }
+  body.light #bar-wrap { background: linear-gradient(transparent, #f4f6fb 38%); }
+  #call-btn { padding: 9px 15px; border: 0; border-radius: 999px; cursor: pointer;
+              background: linear-gradient(135deg, #34d399, #0ea5e9); color: #fff;
+              font-size: 13.5px; font-family: inherit; font-weight: 600;
+              box-shadow: 0 8px 20px rgba(52,211,153,.3); transition: .15s; }
+  #call-btn:hover { transform: scale(1.04); }
+  #call-screen { position: fixed; inset: 0; z-index: 100; display: none;
+                 flex-direction: column; align-items: center; justify-content: center;
+                 gap: 18px; text-align: center; padding: 24px;
+                 background: radial-gradient(800px 500px at 50% 20%, rgba(99,102,241,.35), transparent 65%),
+                             radial-gradient(700px 500px at 50% 90%, rgba(14,165,233,.28), transparent 65%),
+                             #070b12; color: #fff; }
+  #call-screen.open { display: flex; }
+  .call-avatar { position: relative; width: 132px; height: 132px; border-radius: 50%;
+                 display: grid; place-items: center; font-size: 34px; font-weight: 800;
+                 background: linear-gradient(135deg, var(--accent1), var(--accent2));
+                 box-shadow: 0 20px 60px rgba(56,189,248,.45); }
+  .call-avatar::before, .call-avatar::after { content: ''; position: absolute; inset: -14px;
+                 border-radius: 50%; border: 2px solid rgba(56,189,248,.45);
+                 animation: song 2s ease-out infinite; }
+  .call-avatar::after { animation-delay: 1s; }
+  .call-avatar.speaking { animation: nhip .5s ease-in-out infinite alternate; }
+  @keyframes song { from { transform: scale(.92); opacity: 1; }
+                    to { transform: scale(1.28); opacity: 0; } }
+  @keyframes nhip { from { transform: scale(1); } to { transform: scale(1.07); } }
+  #call-status { font-size: 17px; color: #c7d2e4; min-height: 26px; }
+  #call-text { max-width: 640px; font-size: 15.5px; line-height: 1.65; color: #94a3b8;
+               min-height: 52px; }
+  #call-end { width: 68px; height: 68px; border: 0; border-radius: 50%; cursor: pointer;
+              background: linear-gradient(135deg, #f87171, #dc2626); color: #fff;
+              font-size: 26px; box-shadow: 0 14px 36px rgba(220,38,38,.45); transition: .15s; }
+  #call-end:hover { transform: scale(1.07); }
+  ::-webkit-scrollbar { width: 9px; }
+  ::-webkit-scrollbar-thumb { background: rgba(100,116,139,.4); border-radius: 99px; }
+  @media (max-width: 860px) {
     body { padding-left: 0; } #bar-wrap { left: 0; }
     #sidebar { transform: translateX(-100%); }
-    #sidebar.open { transform: none; box-shadow: 0 0 60px rgba(0,0,0,.6); }
+    #sidebar.open { transform: none; box-shadow: 0 0 70px rgba(0,0,0,.65); }
     #menu { display: block; }
+    #chips { grid-template-columns: 1fr; }
   }
-  @media (max-width: 600px) { .msg { max-width: 88%; } .brand p { display: none; } }
+  @media (max-width: 600px) {
+    .msg { max-width: 88%; } .brand p { display: none; }
+    #new { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -778,6 +847,7 @@ HTML = r"""
       <p><span class="dot-live"></span>Trợ lý AI cá nhân do Tuân xây dựng</p>
     </div>
   </div>
+  <button id="call-btn" title="Gọi điện cho TU AI">&#128222; Gọi TU AI</button>
   <select id="mode" title="Chế độ trợ lý">
     <option value="">Đa năng</option>
     <option value="hoc_tap">Học tập</option>
@@ -787,6 +857,15 @@ HTML = r"""
   </select>
   <button id="new">Cuộc trò chuyện mới</button>
 </header>
+<div id="call-screen">
+  <div class="call-avatar" id="call-avatar">TU</div>
+  <div>
+    <div style="font-size:24px;font-weight:700">TU AI</div>
+    <div id="call-status">Đang kết nối...</div>
+  </div>
+  <div id="call-text"></div>
+  <button id="call-end" title="Kết thúc cuộc gọi">&#128222;</button>
+</div>
 <div id="banner"></div>
 <div id="chat"></div>
 <div id="bar-wrap">
@@ -796,7 +875,7 @@ HTML = r"""
     <button id="attach" title="Đính kèm ảnh hoặc file">&#128206;</button>
     <button id="mic" title="Nói để nhập">&#127908;</button>
     <input type="file" id="file" hidden accept="image/*,.txt,.md,.pdf,.docx,.csv,.json,.py,.html,.css,.js,.java,.c,.cpp">
-    <textarea id="input" rows="1" placeholder="Nhắn tin cho TU AI..."></textarea>
+    <textarea id="input" rows="1" placeholder="Nhắn tin cho TU AI... (dán ảnh bằng Ctrl+V)"></textarea>
     <button id="send" title="Gửi">&#10148;</button>
   </div>
   <p class="hint">Enter để gửi, Shift + Enter để xuống dòng. TU AI có thể mắc lỗi, hãy kiểm tra thông tin quan trọng.</p>
@@ -812,8 +891,26 @@ let dinhKem = null;
 
 document.getElementById('attach').onclick = () => fileInput.click();
 fileInput.onchange = () => {
-  const f = fileInput.files[0];
+  xuLyFile(fileInput.files[0]);
   fileInput.value = '';
+};
+
+// Dan anh truc tiep bang Ctrl+V, hoac keo tha file vao trang
+document.addEventListener('paste', e => {
+  const muc = [...(e.clipboardData || {}).items || []]
+    .find(i => i.kind === 'file');
+  if (muc) {
+    e.preventDefault();
+    xuLyFile(muc.getAsFile());
+  }
+});
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  if (e.dataTransfer.files.length) xuLyFile(e.dataTransfer.files[0]);
+});
+
+function xuLyFile(f) {
   if (!f) return;
   if (f.size > 5 * 1024 * 1024) { alert('File lớn quá 5 MB, bạn chọn file nhỏ hơn nhé.'); return; }
   const reader = new FileReader();
@@ -943,7 +1040,7 @@ async function taiLichSu() {
   const res = await fetch('/api/history');
   const data = await res.json();
   if (data.history.length === 0) {
-    addMsg('Xin chào, mình là **TU AI** - trợ lý AI cá nhân do Tuân xây dựng.\n\nMình có thể:\n- Trò chuyện và trả lời câu hỏi\n- Ghi nhớ điều bạn dặn\n- Tính toán, xem giờ, ghi chú\n- Tra cứu tài liệu riêng của bạn\n\nBạn muốn hỏi gì?', 'ai');
+    addMsg('### Xin chào, mình là TU AI\nTrợ lý AI cá nhân do **Tuân** xây dựng. Mình có thể trò chuyện, ghi nhớ điều bạn dặn, tìm kiếm web, xem thời tiết, đọc ảnh và file, nhắc việc và tạo tài liệu cho bạn.\n\nBạn muốn bắt đầu từ đâu?', 'ai');
     hienGoiY();
   } else {
     for (const m of data.history) {
@@ -1129,6 +1226,93 @@ if (window.Notification && Notification.permission === 'default')
   Notification.requestPermission();
 setInterval(kiemTraNhac, 20000);
 kiemTraNhac();
+
+// ---------- Goi dien cho TU AI: tro chuyen giong noi lien tuc ----------
+let dangGoi = false;
+let nhanDangGoi = null;
+const manHinhGoi = document.getElementById('call-screen');
+const trangThaiGoi = document.getElementById('call-status');
+const noiDungGoi = document.getElementById('call-text');
+const avatarGoi = document.getElementById('call-avatar');
+
+function ngheTiep() {
+  if (!dangGoi) return;
+  trangThaiGoi.textContent = 'Mình đang nghe, bạn nói đi...';
+  avatarGoi.classList.remove('speaking');
+  try { nhanDangGoi.start(); } catch (e) {}
+}
+
+async function guiGiongNoi(text) {
+  trangThaiGoi.textContent = 'TU AI đang nghĩ...';
+  noiDungGoi.textContent = 'Bạn: ' + text;
+  addMsg(text, 'user');
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message: text,
+        mode: document.getElementById('mode').value})
+    });
+    const data = await res.json();
+    addMsg(data.reply, 'ai');
+    taiDanhSachCuoc(); taiViec();
+    noiDungGoi.textContent = 'TU AI: ' + data.reply.replace(/[*#`]/g, '');
+    trangThaiGoi.textContent = 'TU AI đang nói...';
+    avatarGoi.classList.add('speaking');
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(
+      data.reply.replace(/[*#`\[\]()]/g, ''));
+    u.lang = 'vi-VN';
+    u.rate = 1.02;
+    u.onend = ngheTiep;
+    u.onerror = ngheTiep;
+    speechSynthesis.speak(u);
+  } catch (e) {
+    trangThaiGoi.textContent = 'Mất kết nối, thử lại nhé.';
+    setTimeout(ngheTiep, 1500);
+  }
+}
+
+document.getElementById('call-btn').onclick = () => {
+  if (!NhanDang) {
+    alert('Trình duyệt này chưa hỗ trợ gọi thoại. Bạn dùng Chrome hoặc Edge nhé.');
+    return;
+  }
+  dangGoi = true;
+  manHinhGoi.classList.add('open');
+  noiDungGoi.textContent = '';
+  nhanDangGoi = new NhanDang();
+  nhanDangGoi.lang = 'vi-VN';
+  nhanDangGoi.interimResults = false;
+  nhanDangGoi.onresult = e => {
+    const text = e.results[0][0].transcript.trim();
+    if (text) guiGiongNoi(text);
+    else ngheTiep();
+  };
+  nhanDangGoi.onerror = e => {
+    if (dangGoi && e.error === 'no-speech') ngheTiep();
+    else if (dangGoi) {
+      trangThaiGoi.textContent = 'Chưa nghe rõ, bạn nói lại nhé...';
+      setTimeout(ngheTiep, 1200);
+    }
+  };
+  trangThaiGoi.textContent = 'Xin chào, mình là TU AI. Bạn nói đi...';
+  speechSynthesis.cancel();
+  const chao = new SpeechSynthesisUtterance(
+    'Xin chào, mình là TU AI. Bạn cần mình giúp gì?');
+  chao.lang = 'vi-VN';
+  chao.onend = ngheTiep;
+  chao.onerror = ngheTiep;
+  speechSynthesis.speak(chao);
+};
+
+document.getElementById('call-end').onclick = () => {
+  dangGoi = false;
+  manHinhGoi.classList.remove('open');
+  speechSynthesis.cancel();
+  if (nhanDangGoi) { try { nhanDangGoi.stop(); } catch (e) {} }
+  addMsg('Cuộc gọi đã kết thúc. Bạn nhắn tin tiếp cũng được nhé.', 'ai');
+};
 
 taiDanhSachCuoc();
 taiViec();
