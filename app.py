@@ -1,4 +1,4 @@
-# TU_AI_BUOC_27_VIDEO_DEP - canh hoang hon/bien, nhac nen tong hop, chu lon co dau
+# TU_AI_BUOC_28_VIDEO_NHANH - nen tinh san, tranh timeout Render
 import ast
 import base64
 import io
@@ -731,7 +731,7 @@ def tao_video_ngan(noi_dung):
     co_nhac = co_tieng = False
     if muon_nhac:
         try:
-            _tao_nhac_nen(file_nhac, 8)
+            _tao_nhac_nen(file_nhac, 6)
             co_nhac = file_nhac.exists()
         except Exception:
             co_nhac = False
@@ -745,7 +745,7 @@ def tao_video_ngan(noi_dung):
     # Khung hinh 854x480, 8 giay, 16 fps
     thu_muc_khung = thu_muc / f"khung-{moc}"
     thu_muc_khung.mkdir(exist_ok=True)
-    tong_khung, rong, cao = 128, 854, 480
+    tong_khung, rong, cao = 96, 854, 480
     font_lon, font_nho = _font_video(34), _font_video(20)
     dong, hien = [], ""
     for tu in chu_hien.split():
@@ -755,19 +755,27 @@ def tao_video_ngan(noi_dung):
             hien = (hien + " " + tu).strip()
     if hien:
         dong.append(hien)
+    nen = Image.new("RGB", (rong, cao))
+    ve_nen = ImageDraw.Draw(nen)
+    if canh_bien:
+        for y in range(300):
+            ve_nen.line([(0, y), (rong, y)],
+                        fill=_tron_mau((43, 32, 92), (255, 138, 76), y / 300))
+        for y in range(300, cao):
+            ve_nen.line([(0, y), (rong, y)],
+                        fill=_tron_mau((255, 170, 90), (24, 52, 96),
+                                       (y - 300) / (cao - 300)))
+    else:
+        for y in range(cao):
+            ve_nen.line([(0, y), (rong, y)],
+                        fill=_tron_mau((30, 27, 75), (8, 145, 178), y / cao))
+        ve_nen.rectangle([0, 392, rong, cao], fill=(15, 60, 46))
     for i in range(tong_khung):
         ti = i / (tong_khung - 1)
-        anh = Image.new("RGB", (rong, cao))
+        anh = nen.copy()
         ve = ImageDraw.Draw(anh, "RGBA")
         if canh_bien:
             chan_troi = 300
-            for y in range(chan_troi):
-                ve.line([(0, y), (rong, y)],
-                        fill=_tron_mau((43, 32, 92), (255, 138, 76), y / chan_troi))
-            for y in range(chan_troi, cao):
-                ve.line([(0, y), (rong, y)],
-                        fill=_tron_mau((255, 170, 90), (24, 52, 96),
-                                       (y - chan_troi) / (cao - chan_troi)))
             mat_troi_y = 120 + ti * 165
             for ban_kinh, alpha in ((95, 45), (72, 80), (54, 255)):
                 ve.ellipse([rong/2-ban_kinh, mat_troi_y-ban_kinh,
@@ -792,15 +800,11 @@ def tao_video_ngan(noi_dung):
                 ve.arc([bx-13, by-8, bx, by+8], 200, 340, fill=(30, 24, 54), width=3)
                 ve.arc([bx, by-8, bx+13, by+8], 200, 340, fill=(30, 24, 54), width=3)
         else:
-            for y in range(cao):
-                ve.line([(0, y), (rong, y)],
-                        fill=_tron_mau((30, 27, 75), (8, 145, 178), y / cao))
             for j in range(26):
                 x = (j * 137 + i * (2 + j % 3)) % rong
                 y = (j * 71) % 300
                 ve.ellipse([x, y, x+5, y+5], fill=(255, 255, 255, 130))
             ve.ellipse([660, 54, 790, 184], fill=(251, 191, 36, 235))
-            ve.rectangle([0, 392, rong, cao], fill=(15, 60, 46, 255))
         # Chu lon o duoi, co nen mo
         y_chu = cao - 44 - len(dong[:3]) * 42
         ve.rounded_rectangle([36, y_chu - 14, rong - 36, cao - 26],
@@ -829,7 +833,7 @@ def tao_video_ngan(noi_dung):
     elif co_tieng:
         lenh += ["-i", str(file_tieng)]
     else:
-        lenh += ["-f", "lavfi", "-i", "sine=frequency=440:duration=8"]
+        lenh += ["-f", "lavfi", "-i", "sine=frequency=440:duration=6"]
     lenh += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24",
              "-c:a", "aac", "-shortest", str(thu_muc / ten_file)]
     try:
