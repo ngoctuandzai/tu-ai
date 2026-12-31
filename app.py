@@ -1,4 +1,4 @@
-# TU_AI_BUOC_31_GON_GANG - bo cau hoi goi y, placeholder sach
+# TU_AI_BUOC_32_SUA_GUI_TIN - bo dong chipsBox con sot
 import ast
 import base64
 import io
@@ -1651,7 +1651,6 @@ async function gui() {
   preview.innerHTML = '';
   input.value = '';
   input.style.height = 'auto';
-  chipsBox.innerHTML = '';
   const bongBong = addMsg(text || '(đã gửi file đính kèm)', 'user');
   if (kem && kem.type.startsWith('image/')) {
     const img = document.createElement('img');
