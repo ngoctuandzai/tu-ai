@@ -1,10 +1,11 @@
-# TU_AI_BUOC_20_DA_NANG - gui file that, tao anh AI, video ngan GIF
+# TU_AI_BUOC_26_XAC_MINH_GOOGLE - file xac minh Search Console
 import ast
 import base64
 import io
 import math
 import os
 import shutil
+import subprocess
 import uuid
 import json
 import operator
@@ -425,18 +426,166 @@ def hoan_thanh_viec(so_thu_tu):
     return "Đã đánh dấu hoàn thành: " + danh_sach[chi_so]["noi_dung"]
 
 
-def tao_tai_lieu(tieu_de, noi_dung):
-    """Tao file .md de nguoi dung tai ve, tra lien ket tai."""
+def nhan_dien_dinh_dang(cau_hoi):
+    """Nguoi dung yeu cau dinh dang nao thi gui dung dinh dang do."""
+    thap = cau_hoi.lower()
+    bang = [
+        ("pdf", ("pdf",)), ("docx", ("word", "docx", ".doc")),
+        ("xlsx", ("excel", "xlsx", "bảng tính")),
+        ("pptx", ("powerpoint", "pptx", "slide", "trình chiếu")),
+        ("csv", ("csv",)), ("json", ("json",)),
+        ("html", ("html", "trang web")), ("md", ("markdown", ".md")),
+        ("txt", ("txt", "văn bản thuần")),
+        ("py", ("python", ".py")), ("js", ("javascript", ".js")),
+        ("java", ("java",)), ("css", ("css",)),
+    ]
+    for dinh_dang, tu_khoa in bang:
+        if any(k in thap for k in tu_khoa):
+            return dinh_dang
+    return "docx"
+
+
+def tao_tai_lieu(tieu_de, noi_dung, dinh_dang="docx"):
+    """Tao file dung dinh dang nguoi dung yeu cau, tra lien ket tai."""
     ma_phien = lay_ma_phien() or "mac_dinh"
     ten_sach = re.sub(r"[^A-Za-z0-9_-]+", "-", str(tieu_de)).strip("-") or "tai-lieu"
-    ten_file = f"{ten_sach}-{datetime.now().strftime('%H%M%S')}.md"
     thu_muc = thu_muc_phien(ma_phien) / "files"
     thu_muc.mkdir(exist_ok=True)
-    (thu_muc / ten_file).write_text(str(noi_dung), encoding="utf-8")
+    dinh_dang = str(dinh_dang or "docx").lower().lstrip(".")
+    if dinh_dang == "doc":
+        dinh_dang = "docx"
+    if dinh_dang == "xls":
+        dinh_dang = "xlsx"
+    if dinh_dang == "ppt":
+        dinh_dang = "pptx"
+    ten_file = f"{ten_sach}-{datetime.now().strftime('%H%M%S')}.{dinh_dang}"
+    duong_dan = thu_muc / ten_file
+    noi_dung = str(noi_dung)
+    try:
+        if dinh_dang == "docx":
+            import docx
+            tai_lieu = docx.Document()
+            for dong in noi_dung.splitlines():
+                sach = dong.strip().replace("**", "").replace("`", "")
+                if not sach:
+                    continue
+                if sach.startswith("### "):
+                    tai_lieu.add_heading(sach[4:], level=3)
+                elif sach.startswith("## "):
+                    tai_lieu.add_heading(sach[3:], level=2)
+                elif sach.startswith("# "):
+                    tai_lieu.add_heading(sach[2:], level=1)
+                elif sach.startswith(("- ", "* ")):
+                    tai_lieu.add_paragraph(sach[2:], style="List Bullet")
+                elif re.match(r"^\d+[.)] ", sach):
+                    tai_lieu.add_paragraph(re.sub(r"^\d+[.)] ", "", sach),
+                                           style="List Number")
+                else:
+                    tai_lieu.add_paragraph(sach)
+            tai_lieu.save(duong_dan)
+        elif dinh_dang == "pdf":
+            from fpdf import FPDF
+            pdf = FPDF()
+            pdf.set_auto_page_break(auto=True, margin=15)
+            pdf.add_page()
+            font = None
+            for ung_vien in ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                             "/usr/share/fonts/TTF/DejaVuSans.ttf"):
+                if Path(ung_vien).exists():
+                    font = ung_vien
+                    break
+            if font:
+                pdf.add_font("dejavu", "", font)
+                pdf.set_font("dejavu", size=12)
+            else:
+                pdf.set_font("helvetica", size=12)
+            for dong in noi_dung.splitlines():
+                sach = dong.strip().replace("**", "").replace("`", "")
+                sach = re.sub(r"^#{1,3} ", "", sach)
+                if sach:
+                    pdf.multi_cell(pdf.epw, 8, sach, new_x="LMARGIN", new_y="NEXT")
+                else:
+                    pdf.ln(4)
+            pdf.output(str(duong_dan))
+        elif dinh_dang == "xlsx":
+            import openpyxl
+            sach_excel = openpyxl.Workbook()
+            trang = sach_excel.active
+            trang.title = "TU AI"
+            for dong in noi_dung.splitlines():
+                sach = dong.strip()
+                if not sach or re.match(r"^\|[\s:|-]+\|$", sach):
+                    continue
+                if sach.startswith("|") and sach.endswith("|"):
+                    o = [x.strip().replace("**", "") for x in sach.strip("|").split("|")]
+                elif "," in sach and dinh_dang == "xlsx":
+                    o = [x.strip() for x in sach.split(",")]
+                else:
+                    o = [sach.replace("**", "").replace("#", "").strip()]
+                trang.append(o)
+            sach_excel.save(duong_dan)
+        elif dinh_dang == "pptx":
+            from pptx import Presentation
+            from pptx.util import Inches, Pt
+            bai = Presentation()
+            trang_hien_tai = None
+            hop_chu = None
+            for dong in noi_dung.splitlines():
+                sach = dong.strip().replace("**", "").replace("`", "")
+                if not sach:
+                    continue
+                if sach.startswith("# ") or trang_hien_tai is None:
+                    trang_hien_tai = bai.slides.add_slide(bai.slide_layouts[6])
+                    hop = trang_hien_tai.shapes.add_textbox(
+                        Inches(0.6), Inches(0.4), Inches(8.8), Inches(0.9))
+                    hop.text_frame.text = re.sub(r"^#{1,3} ", "", sach)
+                    hop.text_frame.paragraphs[0].font.size = Pt(30)
+                    hop.text_frame.paragraphs[0].font.bold = True
+                    hop_chu = trang_hien_tai.shapes.add_textbox(
+                        Inches(0.6), Inches(1.5), Inches(8.8), Inches(5.4))
+                    hop_chu.text_frame.word_wrap = True
+                    hop_chu.text_frame.text = ""
+                elif sach.startswith(("## ", "### ")):
+                    trang_hien_tai = bai.slides.add_slide(bai.slide_layouts[6])
+                    hop = trang_hien_tai.shapes.add_textbox(
+                        Inches(0.6), Inches(0.4), Inches(8.8), Inches(0.9))
+                    hop.text_frame.text = re.sub(r"^#{1,3} ", "", sach)
+                    hop.text_frame.paragraphs[0].font.size = Pt(28)
+                    hop.text_frame.paragraphs[0].font.bold = True
+                    hop_chu = trang_hien_tai.shapes.add_textbox(
+                        Inches(0.6), Inches(1.5), Inches(8.8), Inches(5.4))
+                    hop_chu.text_frame.word_wrap = True
+                    hop_chu.text_frame.text = ""
+                else:
+                    doan = hop_chu.text_frame.add_paragraph()
+                    doan.text = sach
+                    doan.font.size = Pt(18)
+            bai.save(duong_dan)
+        elif dinh_dang == "html":
+            than = ""
+            for dong in noi_dung.splitlines():
+                sach = dong.strip().replace("**", "")
+                if sach.startswith("## "):
+                    than += f"<h2>{html_lib.escape(sach[3:])}</h2>\n"
+                elif sach.startswith("# "):
+                    than += f"<h1>{html_lib.escape(sach[2:])}</h1>\n"
+                elif sach.startswith(("- ", "* ")):
+                    than += f"<li>{html_lib.escape(sach[2:])}</li>\n"
+                elif sach:
+                    than += f"<p>{html_lib.escape(sach)}</p>\n"
+            duong_dan.write_text(
+                "<!DOCTYPE html><html lang=\"vi\"><head><meta charset=\"utf-8\">"
+                f"<title>{html_lib.escape(str(tieu_de))}</title></head>"
+                f"<body>{than}</body></html>", encoding="utf-8")
+        else:
+            # txt, md, csv, json, py, js, java, css va cac dinh dang van ban
+            duong_dan.write_text(noi_dung, encoding="utf-8")
+    except Exception:
+        ten_file = f"{ten_sach}-{datetime.now().strftime('%H%M%S')}.txt"
+        (thu_muc / ten_file).write_text(noi_dung, encoding="utf-8")
     return (f"Đã tạo tài liệu {ten_file}. "
             f"Hãy đưa nguyên văn liên kết này cho người dùng: "
             f"[Tải tài liệu {ten_file}](/api/files/{ten_file})")
-
 
 
 def tao_anh(mo_ta):
@@ -459,8 +608,8 @@ def tao_anh(mo_ta):
     try:
         with urllib.request.urlopen(yeu_cau, timeout=90) as phan_hoi:
             du_lieu = json.loads(phan_hoi.read().decode("utf-8"))
-    except Exception as e:
-        return "Mình chưa tạo được ảnh lúc này (có thể hết hạn mức miễn phí). Lỗi: " + str(e)
+    except Exception:
+        return tao_anh_du_phong(mo_ta)
     for ung_vien in du_lieu.get("candidates", []):
         for phan in ung_vien.get("content", {}).get("parts", []):
             inline = phan.get("inlineData") or phan.get("inline_data")
@@ -473,44 +622,115 @@ def tao_anh(mo_ta):
                 return ("Đã tạo ảnh cho bạn:\n\n"
                         f"![Ảnh TU AI tạo](/api/files/{ten_file})\n\n"
                         f"[Tải ảnh xuống](/api/files/{ten_file})")
-    return "Mô hình không trả về ảnh, bạn thử mô tả khác ngắn gọn hơn nhé."
+    return tao_anh_du_phong(mo_ta)
 
 
-def tao_video_ngan(noi_dung):
-    """Tao video ngan dang GIF dong tu noi dung (chua phai video AI Veo)."""
+
+def tao_anh_du_phong(mo_ta):
+    """Anh du phong mien phi qua Pollinations khi Gemini het han muc."""
     try:
-        from PIL import Image, ImageDraw
-    except ImportError:
-        return "Máy chủ chưa có thư viện Pillow để tạo video ngắn."
+        dia_chi = ("https://image.pollinations.ai/prompt/"
+                   + urllib.parse.quote(str(mo_ta))
+                   + "?width=1024&height=1024&nologo=true")
+        yeu_cau = urllib.request.Request(
+            dia_chi, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(yeu_cau, timeout=90) as phan_hoi:
+            du_lieu_anh = phan_hoi.read()
+        if len(du_lieu_anh) < 5000:
+            raise ValueError("anh tra ve qua nho")
+    except Exception as e:
+        return "Mình chưa tạo được ảnh lúc này. Lỗi: " + str(e)
     ma_phien = lay_ma_phien() or "mac_dinh"
     thu_muc = thu_muc_phien(ma_phien) / "files"
     thu_muc.mkdir(exist_ok=True)
-    ten_file = "video-" + datetime.now().strftime("%H%M%S") + ".gif"
-    chu = str(noi_dung)[:120]
-    khung = []
-    for i in range(24):
-        anh = Image.new("RGB", (640, 360), (18, 18, 24))
+    ten_file = "anh-" + datetime.now().strftime("%H%M%S") + ".jpg"
+    (thu_muc / ten_file).write_bytes(du_lieu_anh)
+    return ("Đã tạo ảnh cho bạn:\n\n"
+            f"![Ảnh TU AI tạo](/api/files/{ten_file})\n\n"
+            f"[Tải ảnh xuống](/api/files/{ten_file})")
+
+
+def tao_video_ngan(noi_dung):
+    """Tao video MP4 co tieng doc, xem truc tiep tren web."""
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return "Máy chủ chưa có thư viện Pillow để tạo video."
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        try:
+            import imageio_ffmpeg
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        except Exception:
+            ffmpeg = None
+    ma_phien = lay_ma_phien() or "mac_dinh"
+    thu_muc = thu_muc_phien(ma_phien) / "files"
+    thu_muc.mkdir(exist_ok=True)
+    moc = datetime.now().strftime("%H%M%S")
+    chu = str(noi_dung)
+    chu_hien = re.sub(r"^(tạo video ngắn|làm video|tạo video|video ngắn)\\s*",
+                      "", chu, flags=re.IGNORECASE).strip() or chu
+    # Tieng doc tieng Viet bang gTTS (neu co mang + thu vien)
+    file_tieng = thu_muc / f"tieng-{moc}.mp3"
+    co_tieng = False
+    try:
+        from gtts import gTTS
+        gTTS(chu_hien[:300], lang="vi").save(str(file_tieng))
+        co_tieng = file_tieng.exists() and file_tieng.stat().st_size > 1000
+    except Exception:
+        co_tieng = False
+    # Khung hinh
+    thu_muc_khung = thu_muc / f"khung-{moc}"
+    thu_muc_khung.mkdir(exist_ok=True)
+    tong_khung = 72  # 6 giay, 12 fps
+    for i in range(tong_khung):
+        anh = Image.new("RGB", (854, 480), (16, 18, 28))
         ve = ImageDraw.Draw(anh)
-        x = 30 + int(560 * i / 23)
-        ve.ellipse([x - 26, 60, x + 26, 112], fill=(255, 210, 90))
-        ve.rectangle([0, 300, 640, 360], fill=(30, 60, 45))
+        x = 60 + int(730 * i / (tong_khung - 1))
+        ve.ellipse([x - 34, 70, x + 34, 138], fill=(255, 210, 90))
+        ve.rectangle([0, 400, 854, 480], fill=(28, 58, 44))
         dong, hien = [], ""
-        for tu in chu.split():
-            if len(hien + " " + tu) > 34:
+        for tu in chu_hien.split():
+            if len(hien + " " + tu) > 38:
                 dong.append(hien); hien = tu
             else:
                 hien = (hien + " " + tu).strip()
         if hien:
             dong.append(hien)
-        for j, d in enumerate(dong[:5]):
-            ve.text((32, 140 + j * 26), d, fill=(240, 240, 240))
-        khung.append(anh)
-    khung[0].save(thu_muc / ten_file, save_all=True,
-                  append_images=khung[1:], duration=110, loop=0)
-    return ("Đã tạo video ngắn (GIF động) cho bạn:\n\n"
+        for j, d in enumerate(dong[:6]):
+            ve.text((48, 190 + j * 32), d, fill=(245, 245, 245))
+        ve.text((48, 430), "TU AI", fill=(255, 255, 255))
+        anh.save(thu_muc_khung / f"{i:03d}.png")
+    if not ffmpeg:
+        # Du phong GIF neu may chu khong co ffmpeg
+        khung = [Image.open(thu_muc_khung / f"{i:03d}.png")
+                 for i in range(0, tong_khung, 3)]
+        ten_file = f"video-{moc}.gif"
+        khung[0].save(thu_muc / ten_file, save_all=True,
+                      append_images=khung[1:], duration=250, loop=0)
+        shutil.rmtree(thu_muc_khung, ignore_errors=True)
+        return ("Đã tạo video ngắn cho bạn:\n\n"
+                f"![Video ngắn TU AI tạo](/api/files/{ten_file})\n\n"
+                f"[Tải video xuống](/api/files/{ten_file})")
+    ten_file = f"video-{moc}.mp4"
+    lenh = [ffmpeg, "-y", "-framerate", "12",
+            "-i", str(thu_muc_khung / "%03d.png")]
+    if co_tieng:
+        lenh += ["-i", str(file_tieng)]
+    else:
+        lenh += ["-f", "lavfi", "-i", "sine=frequency=440:duration=6"]
+    lenh += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24",
+             "-c:a", "aac", "-shortest", str(thu_muc / ten_file)]
+    try:
+        subprocess.run(lenh, check=True, capture_output=True, timeout=120)
+    except Exception as e:
+        return "Mình chưa dựng được video lúc này. Lỗi: " + str(e)
+    finally:
+        shutil.rmtree(thu_muc_khung, ignore_errors=True)
+        file_tieng.unlink(missing_ok=True)
+    return ("Đã tạo video ngắn có tiếng cho bạn, bấm phát để xem ngay:\n\n"
             f"![Video ngắn TU AI tạo](/api/files/{ten_file})\n\n"
             f"[Tải video xuống](/api/files/{ten_file})")
-
 
 def doc_trang_web(url):
     """Doc noi dung mot trang web cong khai tu duong dan nguoi dung gui."""
@@ -545,7 +765,8 @@ CONG_CU = {
     "xem_viec": lambda args: xem_viec(),
     "hoan_thanh_viec": lambda args: hoan_thanh_viec(args.get("so_thu_tu", 0)),
     "tao_tai_lieu": lambda args: tao_tai_lieu(
-        args.get("tieu_de", "tai-lieu"), args.get("noi_dung", "")),
+        args.get("tieu_de", "tai-lieu"), args.get("noi_dung", ""),
+        args.get("dinh_dang", "docx")),
     "doc_trang_web": lambda args: doc_trang_web(args.get("url", "")),
     "tao_anh": lambda args: tao_anh(args.get("mo_ta", "")),
     "tao_video_ngan": lambda args: tao_video_ngan(args.get("noi_dung", "")),
@@ -690,12 +911,13 @@ DINH_NGHIA_CONG_CU = [
         "type": "function",
         "function": {
             "name": "tao_tai_lieu",
-            "description": "Tạo file tài liệu để người dùng tải về. Dùng khi họ bảo viết/soạn/làm tài liệu, bài văn, kế hoạch, báo cáo rồi gửi file. Tự soạn nội dung đầy đủ bằng markdown rồi gọi công cụ này, sau đó đưa liên kết tải cho người dùng nguyên văn.",
+            "description": "Tạo file để người dùng tải về đúng định dạng họ yêu cầu: docx (Word), pdf, xlsx (Excel), pptx (PowerPoint/slide), txt, md, html, csv, json, py, js, java, css. Không nói định dạng thì docx. Tự soạn nội dung đầy đủ rồi gọi công cụ này, sau đó đưa liên kết tải nguyên văn.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "tieu_de": {"type": "string", "description": "Tiêu đề tài liệu, không dấu"},
                     "noi_dung": {"type": "string", "description": "Nội dung đầy đủ của tài liệu dạng markdown"},
+                    "dinh_dang": {"type": "string", "description": "docx, pdf, xlsx, pptx, txt, md, html, csv, json, py, js, java hoac css"},
                 },
                 "required": ["tieu_de", "noi_dung"],
             },
@@ -747,6 +969,30 @@ HTML = r"""
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TU AI - Trợ lý AI cá nhân</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2064%2064%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20role%3D%22img%22%20aria-label%3D%22TU%20AI%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%236366f1%22/%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%238b5cf6%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2306b6d4%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%2260%22%20height%3D%2260%22%20rx%3D%2217%22%20fill%3D%22url%28%23g%29%22/%3E%3Cpath%20d%3D%22M17%2020h30v8H38v22h-9V28H17z%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2215%22%20r%3D%224.5%22%20fill%3D%22%23fbbf24%22/%3E%3Ccircle%20cx%3D%2215%22%20cy%3D%2249%22%20r%3D%222.6%22%20fill%3D%22%23a5f3fc%22/%3E%3Cpath%20d%3D%22M15%2049h9%22%20stroke%3D%22%23a5f3fc%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E">
+<meta name="description" content="TU AI là trợ lý AI cá nhân do Nguyễn Ngọc Tuân xây dựng: trò chuyện tiếng Việt, nhớ thông tin, tạo file Word/PDF/Excel/PowerPoint, vẽ ảnh, tạo video ngắn, gọi điện bằng giọng nói, đăng nhập bằng Google.">
+<meta name="keywords" content="TU AI, trợ lý AI, AI cá nhân, chatbot tiếng Việt, Nguyễn Ngọc Tuân, CNTT K24">
+<meta name="author" content="Nguyễn Ngọc Tuân">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://tu-ai.onrender.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TU AI">
+<meta property="og:title" content="TU AI - Trợ lý AI cá nhân">
+<meta property="og:description" content="Trò chuyện với TU AI: nhớ thông tin, tạo file, vẽ ảnh, tạo video ngắn và gọi điện bằng giọng nói.">
+<meta property="og:url" content="https://tu-ai.onrender.com/">
+<meta property="og:locale" content="vi_VN">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="TU AI - Trợ lý AI cá nhân">
+<meta name="twitter:description" content="Trợ lý AI cá nhân do Nguyễn Ngọc Tuân xây dựng.">
+<meta name="google-site-verification" content="__GOOGLE_SITE_VERIFICATION__">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"TU AI",
+"url":"https://tu-ai.onrender.com/","applicationCategory":"AssistantApplication",
+"operatingSystem":"Web","inLanguage":"vi",
+"description":"Trợ lý AI cá nhân do Nguyễn Ngọc Tuân xây dựng",
+"author":{"@type":"Person","name":"Nguyễn Ngọc Tuân"},
+"offers":{"@type":"Offer","price":"0","priceCurrency":"VND"}}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -770,9 +1016,10 @@ HTML = r"""
            backdrop-filter: blur(12px);
            display: flex; justify-content: flex-end; align-items: center; gap: 9px; }
   .brand { display: flex; align-items: center; gap: 11px; margin-right: auto; }
-  .logo { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
-          background: var(--accent); color: var(--bg);
-          font-weight: 800; font-size: 13px; }
+  .logo { width: 38px; height: 38px; flex: 0 0 38px; }
+  .logo svg, .avatar svg, .auth-logo svg, .call-avatar svg {
+    width: 100%; height: 100%; display: block;
+    filter: drop-shadow(0 4px 10px rgba(99,102,241,.35)); }
   .brand h1 { margin: 0; font-size: 17px; font-weight: 700; }
   .brand p { margin: 1px 0 0; font-size: 12px; color: var(--muted); }
   .dot-live { display:inline-block; width:7px; height:7px; border-radius:50%;
@@ -789,9 +1036,7 @@ HTML = r"""
   #chat { max-width: 768px; margin: 0 auto; padding: 26px 20px 200px; }
   .row { display: flex; gap: 14px; margin: 26px 0; align-items: flex-start; }
   .row.user { justify-content: flex-end; }
-  .avatar { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%;
-            display: grid; place-items: center; font-size: 10.5px; font-weight: 800;
-            background: var(--accent); color: var(--bg); margin-top: 2px; }
+  .avatar { flex: 0 0 32px; width: 32px; height: 32px; margin-top: 2px; }
   .msg { line-height: 1.75; max-width: 100%; font-size: 16px;
          word-wrap: break-word; overflow-wrap: anywhere;
          animation: hien .25s ease; }
@@ -850,6 +1095,7 @@ HTML = r"""
   .file-chip button { background: none; border: 0; color: #dc2626; cursor: pointer; font-size: 16px; }
   .msg img.sent { max-width: 280px; border-radius: 14px; display: block; margin-bottom: 7px; }
   .msg img.gen { max-width: 100%; border-radius: 14px; display: block; margin: 10px 0; }
+  .msg video.gen { max-width: 100%; border-radius: 14px; display: block; margin: 10px 0; background: #000; }
   .hint { max-width: 768px; margin: 10px auto 0; text-align: center;
           font-size: 12px; color: var(--muted); }
   #sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 264px; z-index: 20;
@@ -885,9 +1131,7 @@ HTML = r"""
                  background: var(--bg); }
   #auth-screen.open { display: flex; }
   .auth-card { width: 100%; max-width: 390px; color: var(--text); }
-  .auth-logo { width: 54px; height: 54px; margin: 0 auto 16px; border-radius: 50%;
-               display: grid; place-items: center; font-weight: 800; font-size: 17px;
-               background: var(--accent); color: var(--bg); }
+  .auth-logo { width: 68px; height: 68px; margin: 0 auto 16px; }
   .auth-card h2 { margin: 0; text-align: center; font-size: 24px; font-weight: 700; }
   .auth-card p { margin: 9px 0 24px; text-align: center; color: var(--muted);
                  font-size: 14px; line-height: 1.6; }
@@ -918,12 +1162,10 @@ HTML = r"""
                  gap: 20px; text-align: center; padding: 24px;
                  background: var(--bg); color: var(--text); }
   #call-screen.open { display: flex; }
-  .call-avatar { position: relative; width: 128px; height: 128px; border-radius: 50%;
-                 display: grid; place-items: center; font-size: 32px; font-weight: 800;
-                 background: var(--accent); color: var(--bg); }
+  .call-avatar { position: relative; width: 132px; height: 132px; }
   .call-avatar.speaking { animation: nhip .45s ease-in-out infinite alternate; }
   .call-avatar.listening::before { content: ''; position: absolute; inset: -12px;
-                 border-radius: 50%; border: 2px solid var(--line);
+                 border-radius: 34px; border: 2px solid var(--line);
                  animation: song 1.8s ease-out infinite; }
   @keyframes song { from { transform: scale(.95); opacity: 1; }
                     to { transform: scale(1.22); opacity: 0; } }
@@ -953,6 +1195,10 @@ HTML = r"""
 </style>
 </head>
 <body>
+<noscript><h1>TU AI - Trợ lý AI cá nhân</h1>
+<p>TU AI là trợ lý AI cá nhân do Nguyễn Ngọc Tuân, sinh viên CNTT K24 Trường Đại học Phú Xuân, xây dựng.
+TU AI trò chuyện tiếng Việt, ghi nhớ thông tin, tra cứu tài liệu, tạo file Word, PDF, Excel, PowerPoint,
+vẽ ảnh, tạo video ngắn có tiếng và gọi điện bằng giọng nói. Hãy bật JavaScript để sử dụng.</p></noscript>
 <aside id="sidebar">
   <button class="side-btn" id="side-new">+ Cuộc trò chuyện mới</button>
   <button class="side-btn" id="theme">Giao diện sáng / tối</button>
@@ -965,7 +1211,7 @@ HTML = r"""
 <header>
   <button id="menu">&#9776;</button>
   <div class="brand">
-    <div class="logo">TU</div>
+    <div class="logo"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TU AI"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="17" fill="url(#g)"/><path d="M17 20h30v8H38v22h-9V28H17z" fill="#fff"/><circle cx="48" cy="15" r="4.5" fill="#fbbf24"/><circle cx="15" cy="49" r="2.6" fill="#a5f3fc"/><path d="M15 49h9" stroke="#a5f3fc" stroke-width="2.4" stroke-linecap="round"/></svg></div>
     <div>
       <h1>TU AI</h1>
       <p><span class="dot-live"></span>Trợ lý AI cá nhân do Tuân xây dựng</p>
@@ -985,7 +1231,7 @@ HTML = r"""
 </header>
 <div id="auth-screen">
   <div class="auth-card">
-    <div class="auth-logo">TU</div>
+    <div class="auth-logo"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TU AI"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="17" fill="url(#g)"/><path d="M17 20h30v8H38v22h-9V28H17z" fill="#fff"/><circle cx="48" cy="15" r="4.5" fill="#fbbf24"/><circle cx="15" cy="49" r="2.6" fill="#a5f3fc"/><path d="M15 49h9" stroke="#a5f3fc" stroke-width="2.4" stroke-linecap="round"/></svg></div>
     <h2>Chào mừng đến TU AI</h2>
     <p>Đăng nhập để TU AI nhớ bạn, lưu cuộc trò chuyện và việc cần làm của riêng bạn.</p>
     <div class="auth-tabs">
@@ -1002,7 +1248,7 @@ HTML = r"""
   </div>
 </div>
 <div id="call-screen">
-  <div class="call-avatar" id="call-avatar">TU</div>
+  <div class="call-avatar" id="call-avatar"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TU AI"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="17" fill="url(#g)"/><path d="M17 20h30v8H38v22h-9V28H17z" fill="#fff"/><circle cx="48" cy="15" r="4.5" fill="#fbbf24"/><circle cx="15" cy="49" r="2.6" fill="#a5f3fc"/><path d="M15 49h9" stroke="#a5f3fc" stroke-width="2.4" stroke-linecap="round"/></svg></div>
   <div>
     <div style="font-size:24px;font-weight:700">TU AI</div>
     <div id="call-status">Đang kết nối...</div>
@@ -1101,6 +1347,8 @@ function renderMarkdown(text) {
     if (trongOl) { html += '</ol>'; trongOl = false; }
   };
   const inline = t => t
+    .replace(/!\[([^\]]*)\]\((\/api\/files\/[^)\s]+\.(?:mp4|webm))\)/g,
+             '<video class="gen" controls playsinline src="$2"></video>')
     .replace(/!\[([^\]]*)\]\((\/api\/files\/[^)\s]+)\)/g,
              '<img class="gen" alt="$1" src="$2">')
     .replace(/\[([^\]]+)\]\((\/api\/files\/[^)\s]+|https?:\/\/[^)\s]+)\)/g,
@@ -1137,7 +1385,7 @@ function addMsg(text, cls) {
   row.className = 'row ' + cls;
   if (cls === 'ai') {
     const av = document.createElement('div');
-    av.className = 'avatar'; av.textContent = 'TU';
+    av.className = 'avatar'; av.innerHTML = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TU AI"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="17" fill="url(#g)"/><path d="M17 20h30v8H38v22h-9V28H17z" fill="#fff"/><circle cx="48" cy="15" r="4.5" fill="#fbbf24"/><circle cx="15" cy="49" r="2.6" fill="#a5f3fc"/><path d="M15 49h9" stroke="#a5f3fc" stroke-width="2.4" stroke-linecap="round"/></svg>`;
     row.appendChild(av);
   }
   const wrap = document.createElement('div');
@@ -1593,7 +1841,32 @@ document.getElementById('logout').onclick = async () => {
 def trang_chu():
     return render_template_string(
         HTML.replace("__GOOGLE_CLIENT_ID__",
-                     os.environ.get("GOOGLE_CLIENT_ID", "")))
+                     os.environ.get("GOOGLE_CLIENT_ID", ""))
+        .replace("__GOOGLE_SITE_VERIFICATION__",
+                 os.environ.get("GOOGLE_SITE_VERIFICATION", "")))
+
+
+@app.route("/googlefdeb3db2253ec868.html")
+def xac_minh_google():
+    return ("google-site-verification: googlefdeb3db2253ec868.html",
+            200, {"Content-Type": "text/html; charset=utf-8"})
+
+
+@app.route("/robots.txt")
+def robots_txt():
+    return ("User-agent: *\nAllow: /\nDisallow: /api/\n"
+            "Sitemap: https://tu-ai.onrender.com/sitemap.xml\n",
+            200, {"Content-Type": "text/plain; charset=utf-8"})
+
+
+@app.route("/sitemap.xml")
+def sitemap_xml():
+    return ('<?xml version="1.0" encoding="UTF-8"?>'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            "<url><loc>https://tu-ai.onrender.com/</loc>"
+            "<changefreq>weekly</changefreq><priority>1.0</priority></url>"
+            "</urlset>",
+            200, {"Content-Type": "application/xml; charset=utf-8"})
 
 
 def tao_phien_dang_nhap(ten):
@@ -1805,7 +2078,7 @@ def tai_file(ten_file):
     file = thu_muc_phien(ma_phien) / "files" / ten_sach
     if not file.exists():
         return "Không tìm thấy file.", 404
-    hien_thi = ten_sach.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp"))
+    hien_thi = ten_sach.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".mp4", ".webm"))
     return send_file(file, as_attachment=not hien_thi, download_name=ten_sach)
 
 
@@ -2075,10 +2348,12 @@ def chat():
 
     tra_loi = lam_sach_nguon(tra_loi)
     if (re.search(r"(tạo file|làm file|gửi file|soạn tài liệu|tạo tài liệu|"
-                  r"làm tài liệu|kế hoạch|báo cáo|bài văn|xuất file)",
+                  r"làm tài liệu|kế hoạch|báo cáo|bài văn|xuất file|"
+                  r"file pdf|file word|file excel|file powerpoint|bản pdf|"
+                  r"bản word|bản excel|slide|bảng tính)",
                   cau_hoi.lower())
             and "/api/files/" not in tra_loi and len(tra_loi) > 80):
-        ket_qua_file = tao_tai_lieu("tai-lieu-tu-ai", tra_loi)
+        ket_qua_file = tao_tai_lieu("tai-lieu-tu-ai", tra_loi, nhan_dien_dinh_dang(cau_hoi))
         khop = re.search(r"\[Tải tài liệu [^\]]+\]\(/api/files/[^)]+\)",
                          ket_qua_file)
         if khop:
