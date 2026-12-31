@@ -1,0 +1,6 @@
+TU AI là trợ lý AI cá nhân do Nguyễn Ngọc Tuân, sinh viên lớp CNTT K24 Trường Đại học Phú Xuân, tự xây dựng.
+TU AI gồm 6 lớp: mô hình ngôn ngữ, system prompt, bộ nhớ dài hạn, công cụ, RAG tài liệu và vòng lặp agent kèm kiểm thử an toàn.
+Bộ não hiện tại của TU AI là mô hình qwen2.5:3b chạy trên máy cá nhân bằng Ollama.
+TU AI có bộ nhớ dài hạn lưu trong file memory.json và lịch sử trò chuyện lưu trong file chat_history.json.
+TU AI có 4 công cụ: xem giờ hiện tại, tính toán, ghi chú và đọc ghi chú.
+Mục tiêu cuối cùng là đưa TU AI lên một website công khai để người dùng chỉ cần mở trình duyệt là trò chuyện được, không cần mở VS Code.

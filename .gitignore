@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+.env
+du_lieu/
+memory.json
+chat_history.json
+notes.json
+vector_store.json
