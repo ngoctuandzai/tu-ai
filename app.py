@@ -1,4 +1,4 @@
-# TU_AI_BUOC_26_XAC_MINH_GOOGLE - file xac minh Search Console
+# TU_AI_BUOC_27_VIDEO_DEP - canh hoang hon/bien, nhac nen tong hop, chu lon co dau
 import ast
 import base64
 import io
@@ -650,8 +650,58 @@ def tao_anh_du_phong(mo_ta):
             f"[Tải ảnh xuống](/api/files/{ten_file})")
 
 
+def _font_video(co):
+    from PIL import ImageFont
+    for duong in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                  "C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/arial.ttf"):
+        if Path(duong).exists():
+            try:
+                return ImageFont.truetype(duong, co)
+            except Exception:
+                pass
+    try:
+        return ImageFont.load_default(size=co)
+    except Exception:
+        return ImageFont.load_default()
+
+
+def _tron_mau(mau1, mau2, ti):
+    return tuple(int(a + (b - a) * ti) for a, b in zip(mau1, mau2))
+
+
+def _tao_nhac_nen(duong_dan, giay=8):
+    """Nhac du duong tong hop: hop am em + giai dieu ngu cung."""
+    import math, struct, wave
+    ti_le = 22050
+    tong = ti_le * giay
+    hop_am = [(261.63, 329.63, 392.00), (220.00, 261.63, 329.63),
+              (174.61, 220.00, 261.63), (196.00, 246.94, 293.66)]
+    giai_dieu = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33,
+                 523.25, 440.00, 523.25, 587.33, 659.25, 587.33,
+                 523.25, 0, 440.00, 0]
+    mau = []
+    for i in range(tong):
+        t = i / ti_le
+        doan = min(int(t // 2), 3)
+        gia_tri = 0.0
+        for tan in hop_am[doan]:
+            gia_tri += 0.10 * math.sin(2 * math.pi * tan * t)
+            gia_tri += 0.03 * math.sin(2 * math.pi * tan * 2 * t)
+        not_nhac = giai_dieu[min(int(t * 2), len(giai_dieu) - 1)]
+        if not_nhac:
+            phan = (t * 2) % 1
+            bao = math.sin(math.pi * min(phan * 1.15, 1))
+            gia_tri += 0.16 * bao * math.sin(2 * math.pi * not_nhac * t)
+        mo = min(1.0, t / 0.8, max(0.0, (giay - t) / 1.2))
+        mau.append(int(max(-1, min(1, gia_tri * mo)) * 32767))
+    with wave.open(str(duong_dan), "wb") as tep:
+        tep.setnchannels(1); tep.setsampwidth(2); tep.setframerate(ti_le)
+        tep.writeframes(b"".join(struct.pack("<h", x) for x in mau))
+
+
 def tao_video_ngan(noi_dung):
-    """Tao video MP4 co tieng doc, xem truc tiep tren web."""
+    """Video MP4 canh dep theo mo ta, nhac nen va tieng doc."""
     try:
         from PIL import Image, ImageDraw
     except ImportError:
@@ -668,43 +718,102 @@ def tao_video_ngan(noi_dung):
     thu_muc.mkdir(exist_ok=True)
     moc = datetime.now().strftime("%H%M%S")
     chu = str(noi_dung)
-    chu_hien = re.sub(r"^(tạo video ngắn|làm video|tạo video|video ngắn)\\s*",
+    chu_hien = re.sub(r"^(tạo video ngắn|làm video|tạo video|video ngắn|"
+                      r"tạo cho tôi một video|tạo cho tôi video)\\s*",
                       "", chu, flags=re.IGNORECASE).strip() or chu
-    # Tieng doc tieng Viet bang gTTS (neu co mang + thu vien)
+    thap = chu.lower()
+    canh_bien = any(k in thap for k in
+                    ("mặt trời", "hoàng hôn", "biển", "bình minh", "sunset"))
+    muon_nhac = any(k in thap for k in ("nhạc", "music", "du dương"))
+    # Am thanh: nhac nen + tieng doc (neu khong xin nhac thi doc noi dung)
+    file_nhac = thu_muc / f"nhac-{moc}.wav"
     file_tieng = thu_muc / f"tieng-{moc}.mp3"
-    co_tieng = False
-    try:
-        from gtts import gTTS
-        gTTS(chu_hien[:300], lang="vi").save(str(file_tieng))
-        co_tieng = file_tieng.exists() and file_tieng.stat().st_size > 1000
-    except Exception:
-        co_tieng = False
-    # Khung hinh
+    co_nhac = co_tieng = False
+    if muon_nhac:
+        try:
+            _tao_nhac_nen(file_nhac, 8)
+            co_nhac = file_nhac.exists()
+        except Exception:
+            co_nhac = False
+    if not muon_nhac:
+        try:
+            from gtts import gTTS
+            gTTS(chu_hien[:300], lang="vi").save(str(file_tieng))
+            co_tieng = file_tieng.exists() and file_tieng.stat().st_size > 1000
+        except Exception:
+            co_tieng = False
+    # Khung hinh 854x480, 8 giay, 16 fps
     thu_muc_khung = thu_muc / f"khung-{moc}"
     thu_muc_khung.mkdir(exist_ok=True)
-    tong_khung = 72  # 6 giay, 12 fps
+    tong_khung, rong, cao = 128, 854, 480
+    font_lon, font_nho = _font_video(34), _font_video(20)
+    dong, hien = [], ""
+    for tu in chu_hien.split():
+        if len(hien + " " + tu) > 34:
+            dong.append(hien); hien = tu
+        else:
+            hien = (hien + " " + tu).strip()
+    if hien:
+        dong.append(hien)
     for i in range(tong_khung):
-        anh = Image.new("RGB", (854, 480), (16, 18, 28))
-        ve = ImageDraw.Draw(anh)
-        x = 60 + int(730 * i / (tong_khung - 1))
-        ve.ellipse([x - 34, 70, x + 34, 138], fill=(255, 210, 90))
-        ve.rectangle([0, 400, 854, 480], fill=(28, 58, 44))
-        dong, hien = [], ""
-        for tu in chu_hien.split():
-            if len(hien + " " + tu) > 38:
-                dong.append(hien); hien = tu
-            else:
-                hien = (hien + " " + tu).strip()
-        if hien:
-            dong.append(hien)
-        for j, d in enumerate(dong[:6]):
-            ve.text((48, 190 + j * 32), d, fill=(245, 245, 245))
-        ve.text((48, 430), "TU AI", fill=(255, 255, 255))
+        ti = i / (tong_khung - 1)
+        anh = Image.new("RGB", (rong, cao))
+        ve = ImageDraw.Draw(anh, "RGBA")
+        if canh_bien:
+            chan_troi = 300
+            for y in range(chan_troi):
+                ve.line([(0, y), (rong, y)],
+                        fill=_tron_mau((43, 32, 92), (255, 138, 76), y / chan_troi))
+            for y in range(chan_troi, cao):
+                ve.line([(0, y), (rong, y)],
+                        fill=_tron_mau((255, 170, 90), (24, 52, 96),
+                                       (y - chan_troi) / (cao - chan_troi)))
+            mat_troi_y = 120 + ti * 165
+            for ban_kinh, alpha in ((95, 45), (72, 80), (54, 255)):
+                ve.ellipse([rong/2-ban_kinh, mat_troi_y-ban_kinh,
+                            rong/2+ban_kinh, mat_troi_y+ban_kinh],
+                           fill=(255, 205, 92, alpha))
+            for j in range(9):  # song bien + anh sang mat troi tren nuoc
+                y = chan_troi + 14 + j * 19
+                lech = int(18 * ((i + j * 7) % 16) / 16)
+                ve.line([(40 + lech, y), (330 + lech, y)],
+                        fill=(255, 255, 255, 70), width=2)
+                ve.line([(520 - lech, y), (814 - lech, y)],
+                        fill=(255, 255, 255, 70), width=2)
+                be = 26 + j * 9
+                ve.line([(rong/2 - be + lech // 2, y),
+                         (rong/2 + be + lech // 2, y)],
+                        fill=(255, 214, 120, 150), width=3)
+            for cx, cy, s_ in ((150, 80, 46), (660, 64, 58), (730, 118, 38)):
+                cx = cx + int(ti * 26)
+                ve.ellipse([cx-s_, cy-14, cx+s_, cy+14], fill=(70, 44, 96, 120))
+            for bx, by in ((250, 110), (300, 92), (590, 100)):
+                bx = bx + int(ti * 60)
+                ve.arc([bx-13, by-8, bx, by+8], 200, 340, fill=(30, 24, 54), width=3)
+                ve.arc([bx, by-8, bx+13, by+8], 200, 340, fill=(30, 24, 54), width=3)
+        else:
+            for y in range(cao):
+                ve.line([(0, y), (rong, y)],
+                        fill=_tron_mau((30, 27, 75), (8, 145, 178), y / cao))
+            for j in range(26):
+                x = (j * 137 + i * (2 + j % 3)) % rong
+                y = (j * 71) % 300
+                ve.ellipse([x, y, x+5, y+5], fill=(255, 255, 255, 130))
+            ve.ellipse([660, 54, 790, 184], fill=(251, 191, 36, 235))
+            ve.rectangle([0, 392, rong, cao], fill=(15, 60, 46, 255))
+        # Chu lon o duoi, co nen mo
+        y_chu = cao - 44 - len(dong[:3]) * 42
+        ve.rounded_rectangle([36, y_chu - 14, rong - 36, cao - 26],
+                             radius=16, fill=(0, 0, 0, 105))
+        for j, d in enumerate(dong[:3]):
+            hop = ve.textbbox((0, 0), d, font=font_lon)
+            ve.text(((rong - (hop[2]-hop[0])) / 2, y_chu + j * 42), d,
+                    font=font_lon, fill=(255, 255, 255))
+        ve.text((rong - 96, 18), "TU AI", font=font_nho, fill=(255, 255, 255, 220))
         anh.save(thu_muc_khung / f"{i:03d}.png")
     if not ffmpeg:
-        # Du phong GIF neu may chu khong co ffmpeg
         khung = [Image.open(thu_muc_khung / f"{i:03d}.png")
-                 for i in range(0, tong_khung, 3)]
+                 for i in range(0, tong_khung, 4)]
         ten_file = f"video-{moc}.gif"
         khung[0].save(thu_muc / ten_file, save_all=True,
                       append_images=khung[1:], duration=250, loop=0)
@@ -713,20 +822,23 @@ def tao_video_ngan(noi_dung):
                 f"![Video ngắn TU AI tạo](/api/files/{ten_file})\n\n"
                 f"[Tải video xuống](/api/files/{ten_file})")
     ten_file = f"video-{moc}.mp4"
-    lenh = [ffmpeg, "-y", "-framerate", "12",
+    lenh = [ffmpeg, "-y", "-framerate", "16",
             "-i", str(thu_muc_khung / "%03d.png")]
-    if co_tieng:
+    if co_nhac:
+        lenh += ["-i", str(file_nhac)]
+    elif co_tieng:
         lenh += ["-i", str(file_tieng)]
     else:
-        lenh += ["-f", "lavfi", "-i", "sine=frequency=440:duration=6"]
+        lenh += ["-f", "lavfi", "-i", "sine=frequency=440:duration=8"]
     lenh += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24",
              "-c:a", "aac", "-shortest", str(thu_muc / ten_file)]
     try:
-        subprocess.run(lenh, check=True, capture_output=True, timeout=120)
+        subprocess.run(lenh, check=True, capture_output=True, timeout=180)
     except Exception as e:
         return "Mình chưa dựng được video lúc này. Lỗi: " + str(e)
     finally:
         shutil.rmtree(thu_muc_khung, ignore_errors=True)
+        file_nhac.unlink(missing_ok=True)
         file_tieng.unlink(missing_ok=True)
     return ("Đã tạo video ngắn có tiếng cho bạn, bấm phát để xem ngay:\n\n"
             f"![Video ngắn TU AI tạo](/api/files/{ten_file})\n\n"
