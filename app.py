@@ -1,4 +1,4 @@
-# TU_AI_BUOC_15_GOI_DIEN - tro chuyen bang giong noi lien tuc
+# TU_AI_BUOC_17_GIAO_DIEN_TOI_GIAN - sach nhu ChatGPT, goi thoai on dinh
 import ast
 import base64
 import io
@@ -8,7 +8,10 @@ import shutil
 import uuid
 import json
 import operator
+import hashlib
+import hmac
 import html as html_lib
+import secrets
 import re
 import time
 import urllib.parse
@@ -45,11 +48,28 @@ THU_MUC = Path(__file__).parent
 THU_MUC_DU_LIEU = THU_MUC / "du_lieu"
 
 
+FILE_TAI_KHOAN = THU_MUC / "users.json"
+FILE_PHIEN_DANG_NHAP = THU_MUC / "sessions.json"
+
+
+def bam_mat_khau(mat_khau, muoi):
+    return hashlib.pbkdf2_hmac(
+        "sha256", mat_khau.encode(), bytes.fromhex(muoi), 200_000).hex()
+
+
+def nguoi_dung_hien_tai():
+    """Ten dang nhap tu cookie phien, None neu chua dang nhap."""
+    ma = request.cookies.get("tu_ai_token", "")
+    if not ma:
+        return None
+    phien = doc_json(FILE_PHIEN_DANG_NHAP, {})
+    return phien.get(ma)
+
+
 def lay_ma_phien():
-    ma = request.cookies.get("tu_ai_session", "")
-    if re.fullmatch(r"[a-f0-9]{32}", ma):
-        return ma
-    return None
+    # Du lieu (bo nho, lich su, ghi chu...) tach rieng theo tung tai khoan
+    ten = nguoi_dung_hien_tai()
+    return "user_" + ten if ten else None
 
 
 def thu_muc_phien(ma_phien):
@@ -631,200 +651,195 @@ HTML = r"""
 <style>
   * { box-sizing: border-box; }
   :root {
-    --bg: #0a0e14; --panel: #11161f; --panel2: #171e2a;
-    --line: rgba(148,163,184,.14); --text: #e8edf5; --muted: #8b98ad;
-    --accent1: #22d3ee; --accent2: #818cf8;
+    --bg: #ffffff; --sidebar: #f9f9f9; --panel: #f4f4f4; --panel2: #ececec;
+    --line: rgba(0,0,0,.09); --text: #1a1a1a; --muted: #6b7280;
+    --accent: #0d0d0d; --bubble: #f4f4f4;
   }
-  body { margin: 0; color: var(--text); min-height: 100vh;
+  body.dark {
+    --bg: #212121; --sidebar: #171717; --panel: #2f2f2f; --panel2: #3a3a3a;
+    --line: rgba(255,255,255,.1); --text: #ececec; --muted: #a3a3a3;
+    --accent: #ececec; --bubble: #2f2f2f;
+  }
+  body { margin: 0; color: var(--text); background: var(--bg); min-height: 100vh;
          font-family: "Be Vietnam Pro", system-ui, "Segoe UI", Arial, sans-serif;
-         background:
-           radial-gradient(900px 480px at 85% -10%, rgba(129,140,248,.16), transparent 60%),
-           radial-gradient(800px 460px at 10% -10%, rgba(34,211,238,.13), transparent 60%),
-           var(--bg);
-         padding-left: 272px; }
-  header { position: sticky; top: 0; z-index: 10; padding: 14px 22px;
-           background: rgba(10,14,20,.72); backdrop-filter: blur(14px);
-           border-bottom: 1px solid var(--line);
-           display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  .brand { display: flex; align-items: center; gap: 13px; margin-right: auto; }
-  .logo { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center;
-          background: linear-gradient(135deg, var(--accent1), var(--accent2)); color: #fff;
-          font-weight: 800; font-size: 15px; letter-spacing: .5px;
-          box-shadow: 0 8px 24px rgba(56,189,248,.35); }
-  .brand h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: .2px;
-              background: linear-gradient(90deg, #fff, #a5b4fc);
-              -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .brand p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
-  .dot-live { display:inline-block; width:8px; height:8px; border-radius:50%;
-              background:#34d399; margin-right:6px;
-              box-shadow: 0 0 0 3px rgba(52,211,153,.18); }
-  #new, #mode { padding: 9px 15px; border: 1px solid var(--line); border-radius: 999px;
-         background: rgba(23,30,42,.8); color: var(--text); cursor: pointer; font-size: 13.5px;
-         font-family: inherit; transition: .15s; }
-  #new:hover, #mode:hover { border-color: rgba(129,140,248,.55); background: var(--panel2); }
-  #chat { max-width: 800px; margin: 0 auto; padding: 30px 18px 190px; }
-  .row { display: flex; gap: 12px; margin: 20px 0; align-items: flex-start; }
+         padding-left: 264px; }
+  header { position: sticky; top: 0; z-index: 10; padding: 12px 20px;
+           background: color-mix(in srgb, var(--bg) 82%, transparent);
+           backdrop-filter: blur(12px);
+           display: flex; justify-content: flex-end; align-items: center; gap: 9px; }
+  .brand { display: flex; align-items: center; gap: 11px; margin-right: auto; }
+  .logo { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+          background: var(--accent); color: var(--bg);
+          font-weight: 800; font-size: 13px; }
+  .brand h1 { margin: 0; font-size: 17px; font-weight: 700; }
+  .brand p { margin: 1px 0 0; font-size: 12px; color: var(--muted); }
+  .dot-live { display:inline-block; width:7px; height:7px; border-radius:50%;
+              background:#22c55e; margin-right:6px; }
+  #new, #mode, #logout { padding: 8px 14px; border: 1px solid var(--line);
+         border-radius: 999px; background: transparent; color: var(--text);
+         cursor: pointer; font-size: 13.5px; font-family: inherit; }
+  #new:hover, #mode:hover, #logout:hover { background: var(--panel); }
+  #call-btn { padding: 8px 15px; border: 0; border-radius: 999px; cursor: pointer;
+              background: var(--accent); color: var(--bg); font-size: 13.5px;
+              font-family: inherit; font-weight: 600; }
+  #user-box { display: flex; align-items: center; gap: 9px; font-size: 13.5px;
+              color: var(--muted); }
+  #chat { max-width: 768px; margin: 0 auto; padding: 26px 20px 200px; }
+  .row { display: flex; gap: 14px; margin: 26px 0; align-items: flex-start; }
   .row.user { justify-content: flex-end; }
-  .avatar { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 11px;
-            display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #fff;
-            background: linear-gradient(135deg, var(--accent1), var(--accent2));
-            box-shadow: 0 6px 16px rgba(56,189,248,.3); margin-top: 1px; }
-  .msg { padding: 13px 17px; border-radius: 20px; line-height: 1.68; max-width: 84%;
-         word-wrap: break-word; overflow-wrap: anywhere; font-size: 15.5px;
-         animation: hien .3s ease; }
-  @keyframes hien { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
-  .user .msg { background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff;
-               border-bottom-right-radius: 7px; white-space: pre-wrap;
-               box-shadow: 0 10px 26px rgba(79,70,229,.32); }
-  .ai .msg { background: rgba(23,30,42,.88); border: 1px solid var(--line);
-             border-bottom-left-radius: 7px; }
-  .msg p { margin: 0 0 9px; } .msg p:last-child { margin-bottom: 0; }
-  .msg h3, .msg h4 { margin: 12px 0 7px; font-size: 16.5px; }
-  .msg ul, .msg ol { margin: 7px 0 9px; padding-left: 23px; }
-  .msg li { margin: 4px 0; }
-  .msg code { background: rgba(34,211,238,.14); color: #67e8f9; padding: 1px 7px;
-              border-radius: 7px; font-size: 13.5px;
-              font-family: "Cascadia Code", Consolas, monospace; }
-  .msg pre { background: #05080e; border: 1px solid var(--line);
-             padding: 14px 16px; border-radius: 14px; overflow-x: auto; }
-  .msg pre code { background: none; color: #e2e8f0; padding: 0; }
-  .msg a { color: #38bdf8; }
-  .copy { margin-top: 7px; background: none; border: 0; color: #5b6b82;
+  .avatar { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%;
+            display: grid; place-items: center; font-size: 10.5px; font-weight: 800;
+            background: var(--accent); color: var(--bg); margin-top: 2px; }
+  .msg { line-height: 1.75; max-width: 100%; font-size: 16px;
+         word-wrap: break-word; overflow-wrap: anywhere;
+         animation: hien .25s ease; }
+  @keyframes hien { from { opacity: 0; } to { opacity: 1; } }
+  .user .msg { background: var(--bubble); color: var(--text);
+               padding: 11px 18px; border-radius: 24px; max-width: 78%;
+               white-space: pre-wrap; }
+  .ai .msg { padding: 3px 0; }
+  .msg p { margin: 0 0 12px; } .msg p:last-child { margin-bottom: 0; }
+  .msg h3, .msg h4 { margin: 16px 0 8px; font-size: 17px; }
+  .msg ul, .msg ol { margin: 8px 0 12px; padding-left: 24px; }
+  .msg li { margin: 5px 0; }
+  .msg code { background: var(--panel); padding: 1px 7px; border-radius: 7px;
+              font-size: 13.5px; font-family: "Cascadia Code", Consolas, monospace; }
+  .msg pre { background: #0d0d0d; color: #ececec; padding: 15px 17px;
+             border-radius: 14px; overflow-x: auto; }
+  .msg pre code { background: none; color: inherit; padding: 0; }
+  .msg a { color: #2563eb; }
+  .copy { margin-top: 8px; background: none; border: 0; color: var(--muted);
           font-size: 12.5px; cursor: pointer; padding: 2px 0; font-family: inherit; }
-  .copy:hover { color: #a5b4fc; }
+  .copy:hover { color: var(--text); }
   .typing span { display: inline-block; width: 7px; height: 7px; margin-right: 4px;
-                 border-radius: 50%; background: #94a3b8; animation: nhay 1s infinite; }
+                 border-radius: 50%; background: var(--muted); animation: nhay 1s infinite; }
   .typing span:nth-child(2) { animation-delay: .15s; }
   .typing span:nth-child(3) { animation-delay: .3s; }
-  @keyframes nhay { 0%,60%,100% { transform: translateY(0); opacity:.5; }
+  @keyframes nhay { 0%,60%,100% { transform: translateY(0); opacity:.45; }
                     30% { transform: translateY(-5px); opacity:1; } }
-  #chips { max-width: 800px; margin: 0 auto; padding: 0 18px 12px;
+  #chips { max-width: 768px; margin: 0 auto; padding: 0 20px 14px;
            display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .chip { padding: 13px 16px; border-radius: 16px; cursor: pointer; font-size: 14px;
-          text-align: left; font-family: inherit; line-height: 1.45;
-          border: 1px solid var(--line); color: #c7d2e4;
-          background: rgba(23,30,42,.75); transition: .15s; }
-  .chip:hover { border-color: rgba(129,140,248,.6); background: var(--panel2);
-                transform: translateY(-1px); }
-  #bar-wrap { position: fixed; left: 272px; right: 0; bottom: 0; padding: 12px 18px 18px;
-              background: linear-gradient(transparent, var(--bg) 38%); }
-  #bar { max-width: 800px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end;
-         background: rgba(23,30,42,.96); border: 1px solid rgba(148,163,184,.24);
-         border-radius: 26px; padding: 8px;
-         box-shadow: 0 18px 44px rgba(0,0,0,.5);
-         transition: border-color .15s, box-shadow .15s; }
-  #bar:focus-within { border-color: rgba(129,140,248,.65);
-                      box-shadow: 0 18px 44px rgba(0,0,0,.5), 0 0 0 4px rgba(129,140,248,.14); }
+  .chip { padding: 14px 16px; border-radius: 16px; cursor: pointer; font-size: 14px;
+          text-align: left; font-family: inherit; line-height: 1.5; color: var(--muted);
+          border: 1px solid var(--line); background: transparent; transition: .13s; }
+  .chip:hover { background: var(--panel); color: var(--text); }
+  #bar-wrap { position: fixed; left: 264px; right: 0; bottom: 0;
+              padding: 14px 20px 14px; background: linear-gradient(transparent, var(--bg) 42%); }
+  #bar { max-width: 768px; margin: 0 auto; display: flex; gap: 6px; align-items: flex-end;
+         background: var(--bg); border: 1px solid var(--line);
+         border-radius: 28px; padding: 8px;
+         box-shadow: 0 4px 24px rgba(0,0,0,.08); }
+  body.dark #bar { background: var(--panel); box-shadow: 0 4px 24px rgba(0,0,0,.4); }
   #input { flex: 1; border: 0; outline: 0; resize: none; background: transparent;
-           color: var(--text); font: inherit; font-size: 15.5px; line-height: 1.5;
-           max-height: 150px; padding: 9px 6px; }
-  #input::placeholder { color: #64748b; }
-  #send { flex: 0 0 auto; width: 44px; height: 44px; border: 0; border-radius: 50%;
-          background: linear-gradient(135deg, var(--accent1), var(--accent2)); color: #fff;
-          font-size: 18px; cursor: pointer; transition: .15s;
-          box-shadow: 0 8px 20px rgba(56,189,248,.35); }
-  #send:hover { transform: scale(1.06); }
-  #send:disabled { opacity: .45; cursor: wait; transform: none; }
-  #attach, #mic { flex: 0 0 auto; width: 44px; height: 44px; border: 0; border-radius: 50%;
-         background: rgba(148,163,184,.1); color: #cbd5e1; font-size: 17px; cursor: pointer;
-         transition: .15s; }
-  #attach:hover, #mic:hover { background: rgba(148,163,184,.22); }
-  #preview { max-width: 800px; margin: 0 auto; padding: 0 18px; }
+           color: var(--text); font: inherit; font-size: 16px; line-height: 1.55;
+           max-height: 160px; padding: 9px 8px; }
+  #input::placeholder { color: var(--muted); }
+  #send { flex: 0 0 auto; width: 40px; height: 40px; border: 0; border-radius: 50%;
+          background: var(--accent); color: var(--bg); font-size: 17px; cursor: pointer; }
+  #send:disabled { opacity: .35; cursor: wait; }
+  #attach, #mic { flex: 0 0 auto; width: 40px; height: 40px; border: 0; border-radius: 50%;
+         background: transparent; color: var(--muted); font-size: 17px; cursor: pointer; }
+  #attach:hover, #mic:hover { background: var(--panel); color: var(--text); }
+  #preview { max-width: 768px; margin: 0 auto; padding: 0 20px; }
   .file-chip { display: inline-flex; align-items: center; gap: 9px; margin-bottom: 9px;
                padding: 7px 13px; border-radius: 13px; font-size: 13.5px;
-               background: rgba(23,30,42,.96); border: 1px solid rgba(34,211,238,.45); }
+               background: var(--panel); border: 1px solid var(--line); }
   .file-chip img { width: 38px; height: 38px; object-fit: cover; border-radius: 9px; }
-  .file-chip button { background: none; border: 0; color: #f87171; cursor: pointer; font-size: 16px; }
+  .file-chip button { background: none; border: 0; color: #dc2626; cursor: pointer; font-size: 16px; }
   .msg img.sent { max-width: 280px; border-radius: 14px; display: block; margin-bottom: 7px; }
-  .hint { max-width: 800px; margin: 9px auto 0; text-align: center;
-          font-size: 12px; color: #55647a; }
-  #sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 272px; z-index: 20;
-             background: rgba(9,12,18,.94); border-right: 1px solid var(--line);
-             padding: 18px 13px; overflow-y: auto; transition: transform .25s; }
-  #sidebar h2 { font-size: 11.5px; color: #64748b; margin: 20px 8px 9px;
-                text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
+  .hint { max-width: 768px; margin: 10px auto 0; text-align: center;
+          font-size: 12px; color: var(--muted); }
+  #sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 264px; z-index: 20;
+             background: var(--sidebar); padding: 16px 12px; overflow-y: auto;
+             transition: transform .25s; }
+  #sidebar h2 { font-size: 12px; color: var(--muted); margin: 22px 10px 8px;
+                font-weight: 600; }
   .conv { display: flex; justify-content: space-between; align-items: center; gap: 6px;
-          padding: 10px 11px; border-radius: 12px; cursor: pointer; font-size: 14px;
-          color: #b8c4d8; transition: .13s; }
-  .conv:hover { background: rgba(148,163,184,.1); }
-  .conv.active { background: linear-gradient(90deg, rgba(14,165,233,.22), rgba(99,102,241,.22));
-                 color: #fff; }
+          padding: 9px 11px; border-radius: 10px; cursor: pointer; font-size: 14px;
+          color: var(--text); }
+  .conv:hover { background: var(--panel2); }
+  .conv.active { background: var(--panel2); font-weight: 600; }
   .conv span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .conv button { background: none; border: 0; color: #55647a; cursor: pointer; font-size: 15px; }
-  .conv button:hover { color: #f87171; }
-  .side-btn { width: 100%; padding: 11px; border-radius: 13px; cursor: pointer;
-              border: 1px solid rgba(129,140,248,.4);
-              background: linear-gradient(90deg, rgba(14,165,233,.14), rgba(99,102,241,.14));
-              color: #a5b4fc; font-size: 14.5px; margin-bottom: 7px; font-family: inherit;
-              transition: .15s; }
-  .side-btn:hover { background: linear-gradient(90deg, rgba(14,165,233,.26), rgba(99,102,241,.26)); }
+  .conv button { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 15px; }
+  .conv button:hover { color: #dc2626; }
+  .side-btn { width: 100%; padding: 10px 12px; border-radius: 11px; cursor: pointer;
+              border: 0; background: transparent; color: var(--text); text-align: left;
+              font-size: 14.5px; font-family: inherit; }
+  .side-btn:hover { background: var(--panel2); }
   .todo { display: flex; gap: 9px; align-items: flex-start; padding: 7px 10px;
-          font-size: 14px; color: #b8c4d8; cursor: pointer; border-radius: 10px; }
-  .todo:hover { background: rgba(148,163,184,.08); }
-  .todo input { margin-top: 3px; accent-color: #6366f1; }
-  .todo.done span { text-decoration: line-through; color: #55647a; }
+          font-size: 14px; cursor: pointer; border-radius: 10px; }
+  .todo:hover { background: var(--panel2); }
+  .todo input { margin-top: 3px; accent-color: #0d0d0d; }
+  .todo.done span { text-decoration: line-through; color: var(--muted); }
   #menu { display: none; background: none; border: 0; color: var(--text);
           font-size: 21px; cursor: pointer; }
-  #banner { position: fixed; top: 82px; right: 18px; z-index: 50; max-width: 330px;
-            background: linear-gradient(135deg, #0284c7, #4f46e5); color: #fff;
-            padding: 15px 17px; border-radius: 16px; box-shadow: 0 16px 40px rgba(0,0,0,.5);
+  #banner { position: fixed; top: 76px; right: 18px; z-index: 50; max-width: 330px;
+            background: var(--accent); color: var(--bg);
+            padding: 14px 17px; border-radius: 15px; box-shadow: 0 14px 36px rgba(0,0,0,.25);
             display: none; font-size: 14.5px; line-height: 1.55; }
-  body.light { --bg: #f4f6fb; --panel: #ffffff; --panel2: #eef2ff;
-               --line: rgba(100,116,139,.18); --text: #14202f; --muted: #5b6b82;
-               background: linear-gradient(180deg, #e8f2fe, #f7f9fd); }
-  body.light header { background: rgba(255,255,255,.78); }
-  body.light .brand h1 { background: linear-gradient(90deg, #0f172a, #4f46e5);
-                         -webkit-background-clip: text; background-clip: text; }
-  body.light .ai .msg, body.light .chip { background: #fff; color: #24344a; }
-  body.light #bar, body.light .file-chip { background: #fff; }
-  body.light #input { color: #14202f; }
-  body.light #sidebar { background: rgba(255,255,255,.96); }
-  body.light .conv, body.light .todo { color: #334155; }
-  body.light #new, body.light #mode { background: #fff; color: #14202f; }
-  body.light #bar-wrap { background: linear-gradient(transparent, #f4f6fb 38%); }
-  #call-btn { padding: 9px 15px; border: 0; border-radius: 999px; cursor: pointer;
-              background: linear-gradient(135deg, #34d399, #0ea5e9); color: #fff;
-              font-size: 13.5px; font-family: inherit; font-weight: 600;
-              box-shadow: 0 8px 20px rgba(52,211,153,.3); transition: .15s; }
-  #call-btn:hover { transform: scale(1.04); }
+  #auth-screen { position: fixed; inset: 0; z-index: 200; display: none;
+                 align-items: center; justify-content: center; padding: 20px;
+                 background: var(--bg); }
+  #auth-screen.open { display: flex; }
+  .auth-card { width: 100%; max-width: 390px; color: var(--text); }
+  .auth-logo { width: 54px; height: 54px; margin: 0 auto 16px; border-radius: 50%;
+               display: grid; place-items: center; font-weight: 800; font-size: 17px;
+               background: var(--accent); color: var(--bg); }
+  .auth-card h2 { margin: 0; text-align: center; font-size: 24px; font-weight: 700; }
+  .auth-card p { margin: 9px 0 24px; text-align: center; color: var(--muted);
+                 font-size: 14px; line-height: 1.6; }
+  .auth-tabs { display: flex; background: var(--panel); border-radius: 999px;
+               padding: 4px; margin-bottom: 18px; }
+  .auth-tabs button { flex: 1; padding: 9px; border: 0; border-radius: 999px; cursor: pointer;
+                      background: transparent; color: var(--muted); font-family: inherit;
+                      font-size: 14.5px; font-weight: 600; }
+  .auth-tabs button.active { background: var(--bg); color: var(--text);
+                             box-shadow: 0 1px 6px rgba(0,0,0,.12); }
+  .auth-card input { width: 100%; padding: 13px 16px; margin-bottom: 12px; border-radius: 14px;
+                     border: 1px solid var(--line); background: transparent;
+                     color: var(--text); font-family: inherit; font-size: 15px; outline: 0; }
+  .auth-card input:focus { border-color: var(--muted); }
+  #auth-submit { width: 100%; padding: 13px; border: 0; border-radius: 999px; cursor: pointer;
+                 background: var(--accent); color: var(--bg);
+                 font-family: inherit; font-size: 15.5px; font-weight: 600; }
+  #auth-error { color: #dc2626; font-size: 13.5px; min-height: 20px; margin: 4px 0 8px;
+                text-align: center; }
   #call-screen { position: fixed; inset: 0; z-index: 100; display: none;
                  flex-direction: column; align-items: center; justify-content: center;
-                 gap: 18px; text-align: center; padding: 24px;
-                 background: radial-gradient(800px 500px at 50% 20%, rgba(99,102,241,.35), transparent 65%),
-                             radial-gradient(700px 500px at 50% 90%, rgba(14,165,233,.28), transparent 65%),
-                             #070b12; color: #fff; }
+                 gap: 20px; text-align: center; padding: 24px;
+                 background: var(--bg); color: var(--text); }
   #call-screen.open { display: flex; }
-  .call-avatar { position: relative; width: 132px; height: 132px; border-radius: 50%;
-                 display: grid; place-items: center; font-size: 34px; font-weight: 800;
-                 background: linear-gradient(135deg, var(--accent1), var(--accent2));
-                 box-shadow: 0 20px 60px rgba(56,189,248,.45); }
-  .call-avatar::before, .call-avatar::after { content: ''; position: absolute; inset: -14px;
-                 border-radius: 50%; border: 2px solid rgba(56,189,248,.45);
-                 animation: song 2s ease-out infinite; }
-  .call-avatar::after { animation-delay: 1s; }
-  .call-avatar.speaking { animation: nhip .5s ease-in-out infinite alternate; }
-  @keyframes song { from { transform: scale(.92); opacity: 1; }
-                    to { transform: scale(1.28); opacity: 0; } }
-  @keyframes nhip { from { transform: scale(1); } to { transform: scale(1.07); } }
-  #call-status { font-size: 17px; color: #c7d2e4; min-height: 26px; }
-  #call-text { max-width: 640px; font-size: 15.5px; line-height: 1.65; color: #94a3b8;
-               min-height: 52px; }
-  #call-end { width: 68px; height: 68px; border: 0; border-radius: 50%; cursor: pointer;
-              background: linear-gradient(135deg, #f87171, #dc2626); color: #fff;
-              font-size: 26px; box-shadow: 0 14px 36px rgba(220,38,38,.45); transition: .15s; }
-  #call-end:hover { transform: scale(1.07); }
-  ::-webkit-scrollbar { width: 9px; }
-  ::-webkit-scrollbar-thumb { background: rgba(100,116,139,.4); border-radius: 99px; }
+  .call-avatar { position: relative; width: 128px; height: 128px; border-radius: 50%;
+                 display: grid; place-items: center; font-size: 32px; font-weight: 800;
+                 background: var(--accent); color: var(--bg); }
+  .call-avatar.speaking { animation: nhip .45s ease-in-out infinite alternate; }
+  .call-avatar.listening::before { content: ''; position: absolute; inset: -12px;
+                 border-radius: 50%; border: 2px solid var(--line);
+                 animation: song 1.8s ease-out infinite; }
+  @keyframes song { from { transform: scale(.95); opacity: 1; }
+                    to { transform: scale(1.22); opacity: 0; } }
+  @keyframes nhip { from { transform: scale(1); } to { transform: scale(1.06); } }
+  #call-status { font-size: 16px; color: var(--muted); min-height: 24px; }
+  #call-text { max-width: 620px; font-size: 15.5px; line-height: 1.7; color: var(--muted);
+               min-height: 54px; }
+  .call-buttons { display: flex; gap: 18px; align-items: center; }
+  #call-mic { width: 62px; height: 62px; border: 1px solid var(--line); border-radius: 50%;
+              cursor: pointer; background: var(--panel); color: var(--text); font-size: 24px; }
+  #call-mic.live { background: #22c55e; color: #fff; border-color: transparent; }
+  #call-end { width: 62px; height: 62px; border: 0; border-radius: 50%; cursor: pointer;
+              background: #dc2626; color: #fff; font-size: 24px; }
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-thumb { background: rgba(120,120,120,.35); border-radius: 99px; }
   @media (max-width: 860px) {
     body { padding-left: 0; } #bar-wrap { left: 0; }
     #sidebar { transform: translateX(-100%); }
-    #sidebar.open { transform: none; box-shadow: 0 0 70px rgba(0,0,0,.65); }
+    #sidebar.open { transform: none; box-shadow: 0 0 60px rgba(0,0,0,.25); }
     #menu { display: block; }
     #chips { grid-template-columns: 1fr; }
   }
   @media (max-width: 600px) {
-    .msg { max-width: 88%; } .brand p { display: none; }
-    #new { display: none; }
+    .user .msg { max-width: 86%; } .brand p { display: none; }
+    #new, #user-name { display: none; }
   }
 </style>
 </head>
@@ -856,7 +871,24 @@ HTML = r"""
     <option value="than_thien">Thân thiện</option>
   </select>
   <button id="new">Cuộc trò chuyện mới</button>
+  <div id="user-box"><span id="user-name"></span>
+  <button id="logout">Đăng xuất</button></div>
 </header>
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">TU</div>
+    <h2>Chào mừng đến TU AI</h2>
+    <p>Đăng nhập để TU AI nhớ bạn, lưu cuộc trò chuyện và việc cần làm của riêng bạn.</p>
+    <div class="auth-tabs">
+      <button id="tab-login" class="active">Đăng nhập</button>
+      <button id="tab-register">Đăng ký</button>
+    </div>
+    <input id="auth-ten" placeholder="Tên đăng nhập" autocomplete="username">
+    <input id="auth-mk" type="password" placeholder="Mật khẩu" autocomplete="current-password">
+    <div id="auth-error"></div>
+    <button id="auth-submit">Đăng nhập</button>
+  </div>
+</div>
 <div id="call-screen">
   <div class="call-avatar" id="call-avatar">TU</div>
   <div>
@@ -864,7 +896,10 @@ HTML = r"""
     <div id="call-status">Đang kết nối...</div>
   </div>
   <div id="call-text"></div>
-  <button id="call-end" title="Kết thúc cuộc gọi">&#128222;</button>
+  <div class="call-buttons">
+    <button id="call-mic" title="Bấm để nói">&#127908;</button>
+    <button id="call-end" title="Kết thúc cuộc gọi">&#128222;</button>
+  </div>
 </div>
 <div id="banner"></div>
 <div id="chat"></div>
@@ -1151,12 +1186,12 @@ document.getElementById('side-new').onclick = async () => {
 document.getElementById('menu').onclick = () =>
   document.getElementById('sidebar').classList.toggle('open');
 document.getElementById('theme').onclick = () => {
-  document.body.classList.toggle('light');
+  document.body.classList.toggle('dark');
   localStorage.setItem('tu_ai_theme',
-    document.body.classList.contains('light') ? 'light' : 'dark');
+    document.body.classList.contains('dark') ? 'dark' : 'light');
 };
-if (localStorage.getItem('tu_ai_theme') === 'light')
-  document.body.classList.add('light');
+if (localStorage.getItem('tu_ai_theme') === 'dark')
+  document.body.classList.add('dark');
 document.getElementById('export').onclick = () => {
   const dong = [];
   document.querySelectorAll('.row').forEach(r => {
@@ -1227,23 +1262,43 @@ if (window.Notification && Notification.permission === 'default')
 setInterval(kiemTraNhac, 20000);
 kiemTraNhac();
 
-// ---------- Goi dien cho TU AI: tro chuyen giong noi lien tuc ----------
+// ---------- Goi dien cho TU AI ----------
+// May trang thai: 'cho' (cho bam micro) -> 'nghe' -> 'nghi' -> 'noi' -> 'cho'.
+// Chi nghe khi nguoi dung bam micro, nen khong bi vong lap tieng vang/loạn.
 let dangGoi = false;
+let trangThai = 'cho';
 let nhanDangGoi = null;
 const manHinhGoi = document.getElementById('call-screen');
 const trangThaiGoi = document.getElementById('call-status');
 const noiDungGoi = document.getElementById('call-text');
 const avatarGoi = document.getElementById('call-avatar');
+const nutMicGoi = document.getElementById('call-mic');
 
-function ngheTiep() {
-  if (!dangGoi) return;
-  trangThaiGoi.textContent = 'Mình đang nghe, bạn nói đi...';
-  avatarGoi.classList.remove('speaking');
-  try { nhanDangGoi.start(); } catch (e) {}
+function datTrangThai(t, chu) {
+  trangThai = t;
+  trangThaiGoi.textContent = chu;
+  avatarGoi.classList.toggle('speaking', t === 'noi');
+  avatarGoi.classList.toggle('listening', t === 'nghe');
+  nutMicGoi.classList.toggle('live', t === 'nghe');
+}
+
+function noiRa(text, xong) {
+  datTrangThai('noi', 'TU AI đang nói...');
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text.replace(/[*#`\[\]()]/g, ''));
+  u.lang = 'vi-VN';
+  u.rate = 1.02;
+  let daXong = false;
+  const ketThuc = () => { if (!daXong) { daXong = true; xong && xong(); } };
+  u.onend = ketThuc;
+  u.onerror = ketThuc;
+  speechSynthesis.speak(u);
+  // Phong khi trinh duyet khong bao onend
+  setTimeout(ketThuc, Math.max(4000, text.length * 110));
 }
 
 async function guiGiongNoi(text) {
-  trangThaiGoi.textContent = 'TU AI đang nghĩ...';
+  datTrangThai('nghi', 'TU AI đang nghĩ...');
   noiDungGoi.textContent = 'Bạn: ' + text;
   addMsg(text, 'user');
   try {
@@ -1257,21 +1312,31 @@ async function guiGiongNoi(text) {
     addMsg(data.reply, 'ai');
     taiDanhSachCuoc(); taiViec();
     noiDungGoi.textContent = 'TU AI: ' + data.reply.replace(/[*#`]/g, '');
-    trangThaiGoi.textContent = 'TU AI đang nói...';
-    avatarGoi.classList.add('speaking');
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(
-      data.reply.replace(/[*#`\[\]()]/g, ''));
-    u.lang = 'vi-VN';
-    u.rate = 1.02;
-    u.onend = ngheTiep;
-    u.onerror = ngheTiep;
-    speechSynthesis.speak(u);
+    noiRa(data.reply, () =>
+      datTrangThai('cho', 'Bấm micro rồi nói tiếp nhé'));
   } catch (e) {
-    trangThaiGoi.textContent = 'Mất kết nối, thử lại nhé.';
-    setTimeout(ngheTiep, 1500);
+    datTrangThai('cho', 'Mất kết nối. Bấm micro để thử lại.');
   }
 }
+
+nutMicGoi.onclick = () => {
+  if (!dangGoi || trangThai === 'nghi') return;
+  if (trangThai === 'noi') {
+    speechSynthesis.cancel();
+    datTrangThai('cho', 'Bấm micro rồi nói nhé');
+    return;
+  }
+  if (trangThai === 'nghe') {
+    try { nhanDangGoi.stop(); } catch (e) {}
+    datTrangThai('cho', 'Bấm micro rồi nói nhé');
+    return;
+  }
+  datTrangThai('nghe', 'Mình đang nghe, bạn nói đi...');
+  noiDungGoi.textContent = '';
+  try { nhanDangGoi.start(); } catch (e) {
+    datTrangThai('cho', 'Chưa bật được micro, bấm lại nhé.');
+  }
+};
 
 document.getElementById('call-btn').onclick = () => {
   if (!NhanDang) {
@@ -1283,41 +1348,94 @@ document.getElementById('call-btn').onclick = () => {
   noiDungGoi.textContent = '';
   nhanDangGoi = new NhanDang();
   nhanDangGoi.lang = 'vi-VN';
-  nhanDangGoi.interimResults = false;
+  nhanDangGoi.continuous = false;
+  nhanDangGoi.interimResults = true;
+  let cauCuoi = '';
   nhanDangGoi.onresult = e => {
-    const text = e.results[0][0].transcript.trim();
-    if (text) guiGiongNoi(text);
-    else ngheTiep();
+    let tam = '';
+    for (const kq of e.results) {
+      if (kq.isFinal) cauCuoi = kq[0].transcript.trim();
+      else tam += kq[0].transcript;
+    }
+    noiDungGoi.textContent = 'Bạn: ' + (cauCuoi || tam);
+  };
+  nhanDangGoi.onend = () => {
+    if (!dangGoi || trangThai !== 'nghe') return;
+    if (cauCuoi) { const t = cauCuoi; cauCuoi = ''; guiGiongNoi(t); }
+    else datTrangThai('cho', 'Chưa nghe rõ. Bấm micro nói lại nhé.');
   };
   nhanDangGoi.onerror = e => {
-    if (dangGoi && e.error === 'no-speech') ngheTiep();
-    else if (dangGoi) {
-      trangThaiGoi.textContent = 'Chưa nghe rõ, bạn nói lại nhé...';
-      setTimeout(ngheTiep, 1200);
-    }
+    if (!dangGoi || trangThai !== 'nghe') return;
+    if (e.error === 'not-allowed')
+      datTrangThai('cho', 'Bạn chưa cho phép dùng micro. Hãy bấm biểu tượng micro trên thanh địa chỉ.');
+    else if (e.error !== 'aborted')
+      datTrangThai('cho', 'Chưa nghe rõ. Bấm micro nói lại nhé.');
   };
-  trangThaiGoi.textContent = 'Xin chào, mình là TU AI. Bạn nói đi...';
-  speechSynthesis.cancel();
-  const chao = new SpeechSynthesisUtterance(
-    'Xin chào, mình là TU AI. Bạn cần mình giúp gì?');
-  chao.lang = 'vi-VN';
-  chao.onend = ngheTiep;
-  chao.onerror = ngheTiep;
-  speechSynthesis.speak(chao);
+  noiRa('Xin chào, mình là TU AI. Bạn bấm nút micro rồi nói nhé.', () =>
+    datTrangThai('cho', 'Bấm micro rồi nói nhé'));
 };
 
 document.getElementById('call-end').onclick = () => {
   dangGoi = false;
   manHinhGoi.classList.remove('open');
   speechSynthesis.cancel();
-  if (nhanDangGoi) { try { nhanDangGoi.stop(); } catch (e) {} }
+  if (nhanDangGoi) { try { nhanDangGoi.abort(); } catch (e) {} }
+  datTrangThai('cho', '');
   addMsg('Cuộc gọi đã kết thúc. Bạn nhắn tin tiếp cũng được nhé.', 'ai');
 };
 
-taiDanhSachCuoc();
-taiViec();
-taiLichSu();
-input.focus();
+// ---------- Dang nhap / dang ky ----------
+let cheDoAuth = 'login';
+const manHinhAuth = document.getElementById('auth-screen');
+function doiTabAuth(cheDo) {
+  cheDoAuth = cheDo;
+  document.getElementById('tab-login').classList.toggle('active', cheDo === 'login');
+  document.getElementById('tab-register').classList.toggle('active', cheDo === 'register');
+  document.getElementById('auth-submit').textContent =
+    cheDo === 'login' ? 'Đăng nhập' : 'Tạo tài khoản';
+  document.getElementById('auth-error').textContent = '';
+}
+document.getElementById('tab-login').onclick = () => doiTabAuth('login');
+document.getElementById('tab-register').onclick = () => doiTabAuth('register');
+
+async function guiAuth() {
+  const ten = document.getElementById('auth-ten').value.trim();
+  const mat_khau = document.getElementById('auth-mk').value;
+  const res = await fetch('/api/' + cheDoAuth, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ten, mat_khau})
+  });
+  const data = await res.json();
+  if (data.ok) {
+    manHinhAuth.classList.remove('open');
+    document.getElementById('user-name').textContent = data.ten;
+    chat.innerHTML = '';
+    taiDanhSachCuoc(); taiViec(); taiLichSu();
+  } else {
+    document.getElementById('auth-error').textContent = data.loi || 'Có lỗi xảy ra.';
+  }
+}
+document.getElementById('auth-submit').onclick = guiAuth;
+document.getElementById('auth-mk').addEventListener('keydown', e => {
+  if (e.key === 'Enter') guiAuth();
+});
+document.getElementById('logout').onclick = async () => {
+  await fetch('/api/logout', {method: 'POST'});
+  location.reload();
+};
+
+(async () => {
+  const res = await fetch('/api/me');
+  if (res.ok) {
+    const data = await res.json();
+    document.getElementById('user-name').textContent = data.ten;
+    taiDanhSachCuoc(); taiViec(); taiLichSu();
+  } else {
+    manHinhAuth.classList.add('open');
+    document.getElementById('auth-ten').focus();
+  }
+  input.focus();
+})();
 </script>
 </body>
 </html>
@@ -1326,22 +1444,81 @@ input.focus();
 
 @app.route("/")
 def trang_chu():
-    ma_phien = lay_ma_phien()
-    phan_hoi = make_response(render_template_string(HTML))
-    if ma_phien is None:
-        ma_phien = uuid.uuid4().hex
-        # Lan dau mo ban moi tren may ca nhan: chuyen bo nho/lich su/ghi chu
-        # cu o thu muc goc vao phien nay de khong mat du lieu da co.
-        if not THU_MUC_DU_LIEU.exists():
-            for ten_file in ("memory.json", "chat_history.json", "notes.json"):
-                file_cu = THU_MUC / ten_file
-                if file_cu.exists():
-                    shutil.copy(file_cu, file_cua_phien(ma_phien, ten_file))
-        phan_hoi.set_cookie(
-            "tu_ai_session", ma_phien,
-            max_age=60 * 60 * 24 * 365, httponly=True, samesite="Lax",
-        )
+    return render_template_string(HTML)
+
+
+def tao_phien_dang_nhap(ten):
+    ma = secrets.token_hex(24)
+    phien = doc_json(FILE_PHIEN_DANG_NHAP, {})
+    phien[ma] = ten
+    ghi_json(FILE_PHIEN_DANG_NHAP, phien)
+    phan_hoi = make_response(jsonify(ok=True, ten=ten))
+    phan_hoi.set_cookie("tu_ai_token", ma, max_age=60 * 60 * 24 * 30,
+                        httponly=True, samesite="Lax")
     return phan_hoi
+
+
+@app.route("/api/me")
+def toi_la_ai():
+    ten = nguoi_dung_hien_tai()
+    if not ten:
+        return jsonify(ok=False), 401
+    return jsonify(ok=True, ten=ten)
+
+
+@app.route("/api/register", methods=["POST"])
+def dang_ky():
+    data = request.get_json(force=True) or {}
+    ten = (data.get("ten") or "").strip().lower()
+    mat_khau = data.get("mat_khau") or ""
+    if not re.fullmatch(r"[a-z0-9_]{3,30}", ten):
+        return jsonify(ok=False, loi="Tên đăng nhập gồm 3-30 ký tự: chữ thường, số, gạch dưới.")
+    if len(mat_khau) < 6:
+        return jsonify(ok=False, loi="Mật khẩu cần ít nhất 6 ký tự.")
+    tai_khoan = doc_json(FILE_TAI_KHOAN, {})
+    if ten in tai_khoan:
+        return jsonify(ok=False, loi="Tên đăng nhập này đã có người dùng.")
+    muoi = secrets.token_hex(16)
+    tai_khoan[ten] = {
+        "muoi": muoi,
+        "bam": bam_mat_khau(mat_khau, muoi),
+        "tao_luc": datetime.now(GIO_VIET_NAM).strftime("%d/%m/%Y"),
+    }
+    ghi_json(FILE_TAI_KHOAN, tai_khoan)
+    return tao_phien_dang_nhap(ten)
+
+
+@app.route("/api/login", methods=["POST"])
+def dang_nhap():
+    data = request.get_json(force=True) or {}
+    ten = (data.get("ten") or "").strip().lower()
+    mat_khau = data.get("mat_khau") or ""
+    tai_khoan = doc_json(FILE_TAI_KHOAN, {})
+    ban_ghi = tai_khoan.get(ten)
+    if not ban_ghi or not hmac.compare_digest(
+            bam_mat_khau(mat_khau, ban_ghi["muoi"]), ban_ghi["bam"]):
+        return jsonify(ok=False, loi="Sai tên đăng nhập hoặc mật khẩu.")
+    return tao_phien_dang_nhap(ten)
+
+
+@app.route("/api/logout", methods=["POST"])
+def dang_xuat():
+    ma = request.cookies.get("tu_ai_token", "")
+    phien = doc_json(FILE_PHIEN_DANG_NHAP, {})
+    phien.pop(ma, None)
+    ghi_json(FILE_PHIEN_DANG_NHAP, phien)
+    phan_hoi = make_response(jsonify(ok=True))
+    phan_hoi.delete_cookie("tu_ai_token")
+    return phan_hoi
+
+
+@app.before_request
+def bat_buoc_dang_nhap():
+    duong = request.path
+    if duong.startswith("/api/") and duong not in (
+            "/api/me", "/api/login", "/api/register", "/api/logout"):
+        if not nguoi_dung_hien_tai():
+            return jsonify(ok=False, loi="Bạn cần đăng nhập trước."), 401
 
 
 @app.route("/api/history")
