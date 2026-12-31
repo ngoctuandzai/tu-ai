@@ -1,4 +1,4 @@
-# TU_AI_BUOC_17_GIAO_DIEN_TOI_GIAN - sach nhu ChatGPT, goi thoai on dinh
+# TU_AI_BUOC_18_DANG_NHAP_GOOGLE - dang ky/dang nhap bang tai khoan Google
 import ast
 import base64
 import io
@@ -648,6 +648,7 @@ HTML = r"""
 <title>TU AI - Trợ lý AI cá nhân</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   * { box-sizing: border-box; }
   :root {
@@ -802,6 +803,12 @@ HTML = r"""
   #auth-submit { width: 100%; padding: 13px; border: 0; border-radius: 999px; cursor: pointer;
                  background: var(--accent); color: var(--bg);
                  font-family: inherit; font-size: 15.5px; font-weight: 600; }
+  .auth-or { display: flex; align-items: center; gap: 12px; margin: 20px 0 16px;
+             color: var(--muted); font-size: 13px; }
+  .auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px;
+             background: var(--line); }
+  #google-btn { display: flex; justify-content: center; min-height: 44px; }
+  #google-note { font-size: 12.5px; }
   #auth-error { color: #dc2626; font-size: 13.5px; min-height: 20px; margin: 4px 0 8px;
                 text-align: center; }
   #call-screen { position: fixed; inset: 0; z-index: 100; display: none;
@@ -887,6 +894,9 @@ HTML = r"""
     <input id="auth-mk" type="password" placeholder="Mật khẩu" autocomplete="current-password">
     <div id="auth-error"></div>
     <button id="auth-submit">Đăng nhập</button>
+    <div class="auth-or"><span>hoặc</span></div>
+    <div id="google-btn"></div>
+    <p id="google-note" style="display:none">Đăng nhập Google chưa được cấu hình trên máy chủ.</p>
   </div>
 </div>
 <div id="call-screen">
@@ -1416,6 +1426,39 @@ async function guiAuth() {
   }
 }
 document.getElementById('auth-submit').onclick = guiAuth;
+
+const GOOGLE_CLIENT_ID = '__GOOGLE_CLIENT_ID__';
+async function xuLyGoogle(phanHoi) {
+  const res = await fetch('/api/auth/google', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({credential: phanHoi.credential})
+  });
+  const data = await res.json();
+  if (data.ok) {
+    const me = await (await fetch('/api/me')).json();
+    manHinhAuth.classList.remove('open');
+    document.getElementById('user-name').textContent = me.ten;
+    chat.innerHTML = '';
+    taiDanhSachCuoc(); taiViec(); taiLichSu();
+  } else {
+    document.getElementById('auth-error').textContent =
+      data.loi || 'Đăng nhập Google chưa thành công.';
+  }
+}
+window.addEventListener('load', () => {
+  if (!GOOGLE_CLIENT_ID) {
+    document.getElementById('google-note').style.display = 'block';
+    return;
+  }
+  if (window.google && google.accounts) {
+    google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID, callback: xuLyGoogle});
+    google.accounts.id.renderButton(
+      document.getElementById('google-btn'),
+      {theme: 'outline', size: 'large', width: 330,
+       text: 'continue_with', locale: 'vi'});
+  }
+});
 document.getElementById('auth-mk').addEventListener('keydown', e => {
   if (e.key === 'Enter') guiAuth();
 });
@@ -1444,7 +1487,9 @@ document.getElementById('logout').onclick = async () => {
 
 @app.route("/")
 def trang_chu():
-    return render_template_string(HTML)
+    return render_template_string(
+        HTML.replace("__GOOGLE_CLIENT_ID__",
+                     os.environ.get("GOOGLE_CLIENT_ID", "")))
 
 
 def tao_phien_dang_nhap(ten):
@@ -1463,7 +1508,8 @@ def toi_la_ai():
     ten = nguoi_dung_hien_tai()
     if not ten:
         return jsonify(ok=False), 401
-    return jsonify(ok=True, ten=ten)
+    ban_ghi = doc_json(FILE_TAI_KHOAN, {}).get(ten, {})
+    return jsonify(ok=True, ten=ban_ghi.get("ten_hien_thi", ten))
 
 
 @app.route("/api/register", methods=["POST"])
@@ -1501,6 +1547,40 @@ def dang_nhap():
     return tao_phien_dang_nhap(ten)
 
 
+@app.route("/api/auth/google", methods=["POST"])
+def dang_nhap_google():
+    client_id = os.environ.get("GOOGLE_CLIENT_ID", "")
+    if not client_id:
+        return jsonify(ok=False, loi="Máy chủ chưa cấu hình đăng nhập Google.")
+    credential = (request.get_json(force=True) or {}).get("credential", "")
+    if not credential:
+        return jsonify(ok=False, loi="Thiếu thông tin đăng nhập Google.")
+    try:
+        url = ("https://oauth2.googleapis.com/tokeninfo?id_token="
+               + urllib.parse.quote(credential))
+        thong_tin = json.loads(urllib.request.urlopen(url, timeout=12).read())
+    except Exception:
+        return jsonify(ok=False, loi="Không xác minh được tài khoản Google.")
+    if thong_tin.get("aud") != client_id:
+        return jsonify(ok=False, loi="Thông tin đăng nhập không thuộc TU AI.")
+    if str(thong_tin.get("email_verified")).lower() != "true":
+        return jsonify(ok=False, loi="Email Google chưa được xác minh.")
+    email = thong_tin.get("email", "").lower()
+    ten_hien_thi = thong_tin.get("name") or email.split("@")[0]
+    ma_nguoi_dung = "google_" + thong_tin.get("sub", email)
+    tai_khoan = doc_json(FILE_TAI_KHOAN, {})
+    if ma_nguoi_dung not in tai_khoan:
+        tai_khoan[ma_nguoi_dung] = {
+            "email": email,
+            "ten_hien_thi": ten_hien_thi,
+            "tao_luc": datetime.now(GIO_VIET_NAM).strftime("%d/%m/%Y"),
+            "dang_nhap_bang": "google",
+        }
+        ghi_json(FILE_TAI_KHOAN, tai_khoan)
+    phan_hoi = tao_phien_dang_nhap(ma_nguoi_dung)
+    return phan_hoi
+
+
 @app.route("/api/logout", methods=["POST"])
 def dang_xuat():
     ma = request.cookies.get("tu_ai_token", "")
@@ -1516,7 +1596,7 @@ def dang_xuat():
 def bat_buoc_dang_nhap():
     duong = request.path
     if duong.startswith("/api/") and duong not in (
-            "/api/me", "/api/login", "/api/register", "/api/logout"):
+            "/api/me", "/api/login", "/api/register", "/api/logout", "/api/auth/google"):
         if not nguoi_dung_hien_tai():
             return jsonify(ok=False, loi="Bạn cần đăng nhập trước."), 401
 
