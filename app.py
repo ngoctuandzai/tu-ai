@@ -1,4 +1,4 @@
-# TU_AI_BUOC_30_TINH_NANG_PHU - tim kiem, phim tat, cai dat, bao cao, cai app PWA
+# TU_AI_BUOC_31_GON_GANG - bo cau hoi goi y, placeholder sach
 import ast
 import base64
 import io
@@ -1473,13 +1473,12 @@ vẽ ảnh, tạo video ngắn có tiếng và gọi điện bằng giọng nói
 <div id="banner"></div>
 <div id="chat"></div>
 <div id="bar-wrap">
-  <div id="chips"></div>
   <div id="preview"></div>
   <div id="bar">
     <button id="attach" title="Đính kèm ảnh hoặc file">&#128206;</button>
     <button id="mic" title="Nói để nhập">&#127908;</button>
     <input type="file" id="file" hidden accept="image/*,.txt,.md,.pdf,.docx,.csv,.json,.py,.html,.css,.js,.java,.c,.cpp">
-    <textarea id="input" rows="1" placeholder="Nhắn tin cho TU AI... (dán ảnh bằng Ctrl+V)"></textarea>
+    <textarea id="input" rows="1" placeholder="Nhắn tin cho TU AI..."></textarea>
     <button id="send" title="Gửi">&#10148;</button>
   </div>
   <p class="hint">Enter để gửi, Shift + Enter để xuống dòng. TU AI có thể mắc lỗi, hãy kiểm tra thông tin quan trọng.</p>
@@ -1488,7 +1487,6 @@ vẽ ảnh, tạo video ngắn có tiếng và gọi điện bằng giọng nói
 const chat = document.getElementById('chat');
 const input = document.getElementById('input');
 const send = document.getElementById('send');
-const chipsBox = document.getElementById('chips');
 const fileInput = document.getElementById('file');
 const preview = document.getElementById('preview');
 let dinhKem = null;
@@ -1632,24 +1630,12 @@ function addMsg(text, cls) {
   return div;
 }
 
-const GOI_Y = ['Thời tiết ở Huế hôm nay thế nào?', 'Tin công nghệ mới nhất hôm nay là gì?',
-               'TU AI gồm những lớp nào?', 'Tính giúp mình 123*456+789'];
-function hienGoiY() {
-  chipsBox.innerHTML = '';
-  for (const g of GOI_Y) {
-    const c = document.createElement('button');
-    c.className = 'chip'; c.textContent = g;
-    c.onclick = () => { input.value = g; gui(); };
-    chipsBox.appendChild(c);
-  }
-}
 
 async function taiLichSu() {
   const res = await fetch('/api/history');
   const data = await res.json();
   if (data.history.length === 0) {
     addMsg('### Xin chào, mình là TU AI\nTrợ lý AI cá nhân do **Tuân** xây dựng. Mình có thể trò chuyện, ghi nhớ điều bạn dặn, tìm kiếm web, xem thời tiết, đọc ảnh và file, nhắc việc và tạo tài liệu cho bạn.\n\nBạn muốn bắt đầu từ đâu?', 'ai');
-    hienGoiY();
   } else {
     for (const m of data.history) {
       addMsg(m.content, m.role === 'user' ? 'user' : 'ai');
@@ -1703,7 +1689,6 @@ document.getElementById('new').onclick = async () => {
   await fetch('/api/clear', {method: 'POST'});
   chat.innerHTML = '';
   addMsg('Đã bắt đầu cuộc trò chuyện mới. Những điều bạn dặn mình nhớ thì mình vẫn nhớ.', 'ai');
-  hienGoiY();
 };
 
 send.onclick = gui;
