@@ -1,4 +1,4 @@
-# TU_AI_BUOC_28_VIDEO_NHANH - nen tinh san, tranh timeout Render
+# TU_AI_BUOC_29_ANH_DUNG_Y - dich mo ta sang tieng Anh, cat logo, seed ngau nhien
 import ast
 import base64
 import io
@@ -588,6 +588,25 @@ def tao_tai_lieu(tieu_de, noi_dung, dinh_dang="docx"):
             f"[Tải tài liệu {ten_file}](/api/files/{ten_file})")
 
 
+def dich_mo_ta_anh(mo_ta):
+    """Dich mo ta tieng Viet sang prompt tieng Anh cho model ve anh."""
+    try:
+        phan_hoi = client.chat.completions.create(
+            model=MODEL,
+            messages=[
+                {"role": "system", "content":
+                 "Translate the user's image request into one detailed English "
+                 "image-generation prompt. Keep every subject and detail. "
+                 "Reply with the prompt only, no explanation."},
+                {"role": "user", "content": str(mo_ta)},
+            ],
+            max_tokens=160)
+        ket_qua = phan_hoi.choices[0].message.content.strip()
+        return ket_qua or str(mo_ta)
+    except Exception:
+        return str(mo_ta)
+
+
 def tao_anh(mo_ta):
     """Tao anh bang Gemini image model, luu vao files cua nguoi dung."""
     khoa = os.environ.get("AI_API_KEY", "")
@@ -629,9 +648,11 @@ def tao_anh(mo_ta):
 def tao_anh_du_phong(mo_ta):
     """Anh du phong mien phi qua Pollinations khi Gemini het han muc."""
     try:
+        prompt = dich_mo_ta_anh(mo_ta)
         dia_chi = ("https://image.pollinations.ai/prompt/"
-                   + urllib.parse.quote(str(mo_ta))
-                   + "?width=1024&height=1024&nologo=true")
+                   + urllib.parse.quote(prompt)
+                   + "?width=1024&height=1024&nologo=true&seed="
+                   + str(secrets.randbelow(1000000)))
         yeu_cau = urllib.request.Request(
             dia_chi, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(yeu_cau, timeout=90) as phan_hoi:
@@ -644,7 +665,14 @@ def tao_anh_du_phong(mo_ta):
     thu_muc = thu_muc_phien(ma_phien) / "files"
     thu_muc.mkdir(exist_ok=True)
     ten_file = "anh-" + datetime.now().strftime("%H%M%S") + ".jpg"
-    (thu_muc / ten_file).write_bytes(du_lieu_anh)
+    try:
+        from PIL import Image
+        import io
+        anh = Image.open(io.BytesIO(du_lieu_anh)).convert("RGB")
+        anh = anh.crop((0, 0, anh.width, int(anh.height * 0.93)))
+        anh.save(thu_muc / ten_file, quality=92)
+    except Exception:
+        (thu_muc / ten_file).write_bytes(du_lieu_anh)
     return ("Đã tạo ảnh cho bạn:\n\n"
             f"![Ảnh TU AI tạo](/api/files/{ten_file})\n\n"
             f"[Tải ảnh xuống](/api/files/{ten_file})")
