@@ -1,4 +1,4 @@
-# TU_AI_BUOC_29_ANH_DUNG_Y - dich mo ta sang tieng Anh, cat logo, seed ngau nhien
+# TU_AI_BUOC_30_TINH_NANG_PHU - tim kiem, phim tat, cai dat, bao cao, cai app PWA
 import ast
 import base64
 import io
@@ -1137,6 +1137,8 @@ HTML = r"""
 "author":{"@type":"Person","name":"Nguyễn Ngọc Tuân"},
 "offers":{"@type":"Offer","price":"0","priceCurrency":"VND"}}
 </script>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#6366f1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -1245,6 +1247,31 @@ HTML = r"""
   #sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 264px; z-index: 20;
              background: var(--sidebar); padding: 16px 12px; overflow-y: auto;
              transition: transform .25s; }
+  #search-box { width: 100%; padding: 10px 14px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text);
+    font-family: inherit; font-size: 14px; outline: 0; margin-bottom: 10px; }
+  .modal { position: fixed; inset: 0; z-index: 300; display: none;
+    align-items: center; justify-content: center; padding: 20px;
+    background: rgba(0,0,0,.45); }
+  .modal.open { display: flex; }
+  .modal-card { width: 100%; max-width: 440px; background: var(--bg);
+    color: var(--text); border-radius: 20px; padding: 24px;
+    max-height: 86vh; overflow-y: auto; }
+  .modal-card h3 { margin: 0 0 16px; font-size: 19px; }
+  .modal-card .dong { display: flex; justify-content: space-between;
+    align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line);
+    font-size: 14.5px; }
+  .modal-card kbd { background: var(--panel); border: 1px solid var(--line);
+    border-radius: 6px; padding: 2px 8px; font-family: inherit; font-size: 12.5px; }
+  .modal-card textarea, .modal-card select { width: 100%; padding: 11px 13px;
+    border-radius: 12px; border: 1px solid var(--line); background: transparent;
+    color: var(--text); font-family: inherit; font-size: 14.5px; outline: 0; }
+  .modal-card .nut-chinh { width: 100%; padding: 12px; margin-top: 16px;
+    border: 0; border-radius: 999px; background: var(--accent); color: var(--bg);
+    font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .modal-card .nut-dong { width: 100%; padding: 11px; margin-top: 9px;
+    border: 1px solid var(--line); border-radius: 999px; background: transparent;
+    color: var(--text); font-family: inherit; font-size: 14.5px; cursor: pointer; }
   #sidebar h2 { font-size: 12px; color: var(--muted); margin: 22px 10px 8px;
                 font-weight: 600; }
   .conv { display: flex; justify-content: space-between; align-items: center; gap: 6px;
@@ -1344,14 +1371,54 @@ HTML = r"""
 TU AI trò chuyện tiếng Việt, ghi nhớ thông tin, tra cứu tài liệu, tạo file Word, PDF, Excel, PowerPoint,
 vẽ ảnh, tạo video ngắn có tiếng và gọi điện bằng giọng nói. Hãy bật JavaScript để sử dụng.</p></noscript>
 <aside id="sidebar">
-  <button class="side-btn" id="side-new">+ Cuộc trò chuyện mới</button>
+  <input id="search-box" placeholder="Tìm kiếm trò chuyện... (Ctrl+K)">
+  <button class="side-btn" id="side-new">+ Đoạn chat mới</button>
   <button class="side-btn" id="theme">Giao diện sáng / tối</button>
   <button class="side-btn" id="export">Tải cuộc trò chuyện (.txt)</button>
   <h2>Việc cần làm</h2>
   <div id="todo-list"></div>
-  <h2>Lịch sử trò chuyện</h2>
+  <h2>Đoạn chat của bạn</h2>
   <div id="conv-list"></div>
+  <h2>Tiện ích</h2>
+  <button class="side-btn" id="btn-shortcuts">Phím tắt</button>
+  <button class="side-btn" id="btn-install">Tải ứng dụng xuống</button>
+  <button class="side-btn" id="btn-report">Báo cáo vấn đề</button>
+  <button class="side-btn" id="btn-settings">Cài đặt</button>
 </aside>
+<div class="modal" id="modal-shortcuts"><div class="modal-card">
+  <h3>Phím tắt</h3>
+  <div class="dong"><span>Đoạn chat mới</span><kbd>Ctrl + Shift + O</kbd></div>
+  <div class="dong"><span>Tìm kiếm trò chuyện</span><kbd>Ctrl + K</kbd></div>
+  <div class="dong"><span>Gửi tin nhắn</span><kbd>Enter</kbd></div>
+  <div class="dong"><span>Xuống dòng</span><kbd>Shift + Enter</kbd></div>
+  <div class="dong"><span>Dán ảnh</span><kbd>Ctrl + V</kbd></div>
+  <div class="dong"><span>Cài đặt</span><kbd>Ctrl + ,</kbd></div>
+  <div class="dong"><span>Bảng phím tắt này</span><kbd>Ctrl + /</kbd></div>
+  <button class="nut-dong" data-dong>Đóng</button>
+</div></div>
+<div class="modal" id="modal-settings"><div class="modal-card">
+  <h3>Cài đặt</h3>
+  <div class="dong"><span>Giao diện</span>
+    <select id="set-theme" style="width:auto">
+      <option value="light">Sáng</option><option value="dark">Tối</option>
+    </select></div>
+  <div class="dong"><span>Cỡ chữ</span>
+    <select id="set-font" style="width:auto">
+      <option value="15">Nhỏ</option><option value="16">Vừa</option>
+      <option value="18">Lớn</option>
+    </select></div>
+  <div class="dong"><span>Tài khoản</span><span id="set-user"></span></div>
+  <button class="nut-chinh" id="set-clear-memory">Xóa bộ nhớ dài hạn</button>
+  <button class="nut-dong" data-dong>Đóng</button>
+</div></div>
+<div class="modal" id="modal-report"><div class="modal-card">
+  <h3>Báo cáo vấn đề</h3>
+  <p style="color:var(--muted);font-size:14px;line-height:1.6">
+    Mô tả lỗi bạn gặp, TU AI sẽ lưu lại để Tuân kiểm tra và sửa.</p>
+  <textarea id="report-text" rows="5" placeholder="Ví dụ: bấm gọi điện không nghe tiếng..."></textarea>
+  <button class="nut-chinh" id="report-send">Gửi báo cáo</button>
+  <button class="nut-dong" data-dong>Đóng</button>
+</div></div>
 <header>
   <button id="menu">&#9776;</button>
   <div class="brand">
@@ -1975,6 +2042,81 @@ document.getElementById('logout').onclick = async () => {
   }
   input.focus();
 })();
+
+// --- Buoc 30: tim kiem, phim tat, cai dat, bao cao, cai app ---
+const moModal = id => document.getElementById(id).classList.add('open');
+document.querySelectorAll('[data-dong]').forEach(b =>
+  b.onclick = () => b.closest('.modal').classList.remove('open'));
+document.querySelectorAll('.modal').forEach(m =>
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }));
+document.getElementById('btn-shortcuts').onclick = () => moModal('modal-shortcuts');
+document.getElementById('btn-report').onclick = () => moModal('modal-report');
+document.getElementById('btn-settings').onclick = () => {
+  document.getElementById('set-theme').value =
+    document.body.classList.contains('dark') ? 'dark' : 'light';
+  document.getElementById('set-font').value =
+    localStorage.getItem('tu_ai_font') || '16';
+  document.getElementById('set-user').textContent =
+    document.getElementById('user-name').textContent || '';
+  moModal('modal-settings');
+};
+document.getElementById('set-theme').onchange = e => {
+  document.body.classList.toggle('dark', e.target.value === 'dark');
+  localStorage.setItem('tu_ai_theme', e.target.value);
+};
+const apCoChu = co => document.querySelectorAll('.msg')
+  .forEach(m => m.style.fontSize = co + 'px');
+document.getElementById('set-font').onchange = e => {
+  localStorage.setItem('tu_ai_font', e.target.value);
+  apCoChu(e.target.value);
+};
+apCoChu(localStorage.getItem('tu_ai_font') || '16');
+document.getElementById('set-clear-memory').onclick = async () => {
+  if (!confirm('Xóa toàn bộ bộ nhớ dài hạn của bạn?')) return;
+  const o = document.getElementById('input');
+  o.value = 'xóa bộ nhớ';
+  document.getElementById('modal-settings').classList.remove('open');
+  document.getElementById('send').click();
+};
+document.getElementById('report-send').onclick = async () => {
+  const noiDung = document.getElementById('report-text').value.trim();
+  if (!noiDung) return;
+  const r = await fetch('/api/report', {method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({noi_dung: noiDung})});
+  if (r.ok) {
+    document.getElementById('report-text').value = '';
+    document.getElementById('modal-report').classList.remove('open');
+    alert('Đã gửi báo cáo. Cảm ơn bạn!');
+  } else alert('Chưa gửi được, bạn thử lại sau nhé.');
+};
+document.getElementById('search-box').addEventListener('input', e => {
+  const tu = e.target.value.toLowerCase();
+  document.querySelectorAll('#conv-list .conv').forEach(c =>
+    c.style.display = c.textContent.toLowerCase().includes(tu) ? '' : 'none');
+});
+let suKienCaiApp = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); suKienCaiApp = e;
+});
+document.getElementById('btn-install').onclick = async () => {
+  if (suKienCaiApp) { suKienCaiApp.prompt(); suKienCaiApp = null; }
+  else alert('Trên Chrome/Edge: bấm biểu tượng cài đặt ở thanh địa chỉ, '
+    + 'hoặc menu ba chấm rồi chọn "Cài đặt TU AI". Trên điện thoại: '
+    + 'menu trình duyệt, chọn "Thêm vào màn hình chính".');
+};
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  if (e.key === '/') { e.preventDefault(); moModal('modal-shortcuts'); }
+  else if (e.key === ',') { e.preventDefault();
+    document.getElementById('btn-settings').click(); }
+  else if (e.key.toLowerCase() === 'k') { e.preventDefault();
+    document.getElementById('sidebar').classList.add('open');
+    document.getElementById('search-box').focus(); }
+  else if (e.shiftKey && e.key.toLowerCase() === 'o') { e.preventDefault();
+    document.getElementById('side-new').click(); }
+});
+
 </script>
 </body>
 </html>
@@ -1994,6 +2136,45 @@ def trang_chu():
 def xac_minh_google():
     return ("google-site-verification: googlefdeb3db2253ec868.html",
             200, {"Content-Type": "text/html; charset=utf-8"})
+
+
+@app.route("/manifest.json")
+def manifest_json():
+    return (json.dumps({
+        "name": "TU AI - Trợ lý AI cá nhân", "short_name": "TU AI",
+        "start_url": "/", "display": "standalone",
+        "background_color": "#ffffff", "theme_color": "#6366f1",
+        "icons": [{"src": "/logo.svg", "sizes": "any",
+                   "type": "image/svg+xml", "purpose": "any"}]},
+        ensure_ascii=False),
+        200, {"Content-Type": "application/manifest+json; charset=utf-8"})
+
+
+@app.route("/logo.svg")
+def logo_svg():
+    return ("""<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#6366f1"/><stop offset=".55" stop-color="#8b5cf6"/>
+<stop offset="1" stop-color="#06b6d4"/></linearGradient></defs>
+<rect x="2" y="2" width="60" height="60" rx="17" fill="url(#g)"/>
+<path d="M17 20h30v8H38v22h-9V28H17z" fill="#fff"/>
+<circle cx="48" cy="15" r="4.5" fill="#fbbf24"/></svg>""",
+            200, {"Content-Type": "image/svg+xml; charset=utf-8"})
+
+
+@app.route("/api/report", methods=["POST"])
+def bao_cao_van_de():
+    du_lieu = request.get_json(silent=True) or {}
+    noi_dung = str(du_lieu.get("noi_dung", "")).strip()[:2000]
+    if not noi_dung:
+        return jsonify(ok=False), 400
+    ma_phien = lay_ma_phien() or "mac_dinh"
+    tep = thu_muc_phien(ma_phien) / "bao_cao.json"
+    danh_sach = doc_json(tep, [])
+    danh_sach.append({"luc": datetime.now(GIO_VIET_NAM).isoformat(),
+                      "noi_dung": noi_dung})
+    ghi_json(tep, danh_sach)
+    return jsonify(ok=True)
 
 
 @app.route("/robots.txt")
