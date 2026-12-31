@@ -4,3 +4,8 @@ gunicorn
 pypdf
 python-docx
 pillow
+imageio-ffmpeg
+gtts
+fpdf2
+python-pptx
+openpyxl
