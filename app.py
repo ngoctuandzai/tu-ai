@@ -1,4 +1,4 @@
-# TU_AI_BUOC_33_VIDEO_AI_THAT - anh AI dung noi dung, chuyen dong zoom, nhac nen
+# TU_AI_BUOC_34_VIDEO_DAI_DONG - thoi luong theo yeu cau, zoom/lia manh, hat sang
 import ast
 import base64
 import io
@@ -729,18 +729,30 @@ def _tao_nhac_nen(duong_dan, giay=8):
 
 
 
-def _video_tu_anh_ai(noi_dung, chu_hien, muon_nhac):
+def _video_tu_anh_ai(noi_dung, chu_hien, muon_nhac, giay=6):
     """Ve anh AI dung noi dung roi dung thanh video chuyen dong zoom."""
     from PIL import Image, ImageDraw
     import io
     prompt = dich_mo_ta_anh(noi_dung)
-    dia_chi = ("https://image.pollinations.ai/prompt/"
-               + urllib.parse.quote(prompt + ", cinematic, detailed")
-               + "?width=1280&height=720&nologo=true&seed="
-               + str(secrets.randbelow(1000000)))
-    yeu_cau = urllib.request.Request(dia_chi, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(yeu_cau, timeout=90) as phan_hoi:
-        du_lieu = phan_hoi.read()
+    du_lieu = None
+    loi_cuoi = None
+    for lan in range(3):
+        dia_chi = ("https://image.pollinations.ai/prompt/"
+                   + urllib.parse.quote(prompt + ", cinematic, detailed")
+                   + "?width=1280&height=720&nologo=true&seed="
+                   + str(secrets.randbelow(1000000)))
+        yeu_cau = urllib.request.Request(
+            dia_chi, headers={"User-Agent": "Mozilla/5.0"})
+        try:
+            with urllib.request.urlopen(yeu_cau, timeout=90) as phan_hoi:
+                du_lieu = phan_hoi.read()
+            if len(du_lieu) >= 8000:
+                break
+        except Exception as e:
+            loi_cuoi = e
+            time.sleep(4)
+    if not du_lieu or len(du_lieu) < 8000:
+        raise ValueError("anh AI loi: " + str(loi_cuoi))
     if len(du_lieu) < 8000:
         raise ValueError("anh AI tra ve qua nho")
     anh_goc = Image.open(io.BytesIO(du_lieu)).convert("RGB")
@@ -755,25 +767,42 @@ def _video_tu_anh_ai(noi_dung, chu_hien, muon_nhac):
     thu_muc.mkdir(exist_ok=True)
     moc = datetime.now().strftime("%H%M%S")
     file_nhac = thu_muc / f"nhac-{moc}.wav"
-    _tao_nhac_nen(file_nhac, 6)
+    _tao_nhac_nen(file_nhac, giay)
     thu_muc_khung = thu_muc / f"khung-{moc}"
     thu_muc_khung.mkdir(exist_ok=True)
-    tong_khung, rong, cao = 72, 854, 480
+    tong_khung, rong, cao = giay * 12, 854, 480
     font_nho = _font_video(20)
     for i in range(tong_khung):
         ti = i / (tong_khung - 1)
-        # zoom cham vao giua + lia ngang nhe (hieu ung Ken Burns)
-        ti_le = 1.0 - 0.16 * ti
+        # 3 nhip may quay: zoom vao, lia ngang, zoom ra (Ken Burns manh)
+        if ti < 0.4:
+            nhip = ti / 0.4
+            ti_le = 1.0 - 0.30 * nhip
+            ngang = 0.5
+        elif ti < 0.75:
+            nhip = (ti - 0.4) / 0.35
+            ti_le = 0.70
+            ngang = 0.15 + 0.7 * nhip
+        else:
+            nhip = (ti - 0.75) / 0.25
+            ti_le = 0.70 + 0.30 * nhip
+            ngang = 0.85 - 0.35 * nhip
         be_rong = int(anh_goc.width * ti_le)
         be_cao = int(be_rong * cao / rong)
         if be_cao > anh_goc.height:
             be_cao = anh_goc.height
             be_rong = int(be_cao * rong / cao)
-        x0 = int((anh_goc.width - be_rong) * (0.35 + 0.3 * ti))
-        y0 = int((anh_goc.height - be_cao) / 2)
+        x0 = int((anh_goc.width - be_rong) * ngang)
+        y0 = int((anh_goc.height - be_cao) * (0.5 + 0.18 * ti))
         khung = anh_goc.crop((x0, y0, x0 + be_rong, y0 + be_cao))
         khung = khung.resize((rong, cao), Image.LANCZOS)
         ve = ImageDraw.Draw(khung, "RGBA")
+        for j in range(22):  # hat sang bay len, tao cam giac chuyen dong
+            hx = (j * 173 + i * (3 + j % 4)) % rong
+            hy = cao - ((j * 97 + i * (5 + j % 3)) % cao)
+            ban = 2 + (j % 3)
+            ve.ellipse([hx-ban, hy-ban, hx+ban, hy+ban],
+                       fill=(255, 226, 160, 110))
         ve.text((rong - 96, 18), "TU AI", font=font_nho,
                 fill=(255, 255, 255, 220))
         khung.save(thu_muc_khung / f"{i:03d}.jpg", quality=88)
@@ -815,8 +844,17 @@ def tao_video_ngan(noi_dung):
                       r"tạo cho tôi một video|tạo cho tôi video)\\s*",
                       "", chu, flags=re.IGNORECASE).strip() or chu
     thap = chu.lower()
+    giay = 6
+    khop = re.search(r"(\d+)\s*[-–]\s*(\d+)\s*(giây|giay|s\b)", thap)
+    if khop:
+        giay = (int(khop.group(1)) + int(khop.group(2))) // 2
+    else:
+        khop = re.search(r"(\d+)\s*(giây|giay)", thap)
+        if khop:
+            giay = int(khop.group(1))
+    giay = max(4, min(15, giay))
     try:
-        return _video_tu_anh_ai(chu, chu_hien, "nhạc" in thap)
+        return _video_tu_anh_ai(chu, chu_hien, "nhạc" in thap, giay)
     except Exception:
         pass  # anh AI loi thi dung canh ve bang code ben duoi
     canh_bien = any(k in thap for k in
@@ -828,7 +866,7 @@ def tao_video_ngan(noi_dung):
     co_nhac = co_tieng = False
     if muon_nhac:
         try:
-            _tao_nhac_nen(file_nhac, 6)
+            _tao_nhac_nen(file_nhac, giay)
             co_nhac = file_nhac.exists()
         except Exception:
             co_nhac = False
@@ -842,7 +880,7 @@ def tao_video_ngan(noi_dung):
     # Khung hinh 854x480, 8 giay, 16 fps
     thu_muc_khung = thu_muc / f"khung-{moc}"
     thu_muc_khung.mkdir(exist_ok=True)
-    tong_khung, rong, cao = 96, 854, 480
+    tong_khung, rong, cao = giay * 16, 854, 480
     font_lon, font_nho = _font_video(34), _font_video(20)
     dong, hien = [], ""
     for tu in chu_hien.split():
@@ -930,7 +968,7 @@ def tao_video_ngan(noi_dung):
     elif co_tieng:
         lenh += ["-i", str(file_tieng)]
     else:
-        lenh += ["-f", "lavfi", "-i", "sine=frequency=440:duration=6"]
+        lenh += ["-f", "lavfi", "-i", f"sine=frequency=440:duration={giay}"]
     lenh += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24",
              "-c:a", "aac", "-shortest", str(thu_muc / ten_file)]
     try:
