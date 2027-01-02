@@ -1,4 +1,4 @@
-# TU_AI_BUOC_32_SUA_GUI_TIN - bo dong chipsBox con sot
+# TU_AI_BUOC_33_VIDEO_AI_THAT - anh AI dung noi dung, chuyen dong zoom, nhac nen
 import ast
 import base64
 import io
@@ -728,6 +728,71 @@ def _tao_nhac_nen(duong_dan, giay=8):
         tep.writeframes(b"".join(struct.pack("<h", x) for x in mau))
 
 
+
+def _video_tu_anh_ai(noi_dung, chu_hien, muon_nhac):
+    """Ve anh AI dung noi dung roi dung thanh video chuyen dong zoom."""
+    from PIL import Image, ImageDraw
+    import io
+    prompt = dich_mo_ta_anh(noi_dung)
+    dia_chi = ("https://image.pollinations.ai/prompt/"
+               + urllib.parse.quote(prompt + ", cinematic, detailed")
+               + "?width=1280&height=720&nologo=true&seed="
+               + str(secrets.randbelow(1000000)))
+    yeu_cau = urllib.request.Request(dia_chi, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(yeu_cau, timeout=90) as phan_hoi:
+        du_lieu = phan_hoi.read()
+    if len(du_lieu) < 8000:
+        raise ValueError("anh AI tra ve qua nho")
+    anh_goc = Image.open(io.BytesIO(du_lieu)).convert("RGB")
+    # cat bo dong chu quang cao o goc duoi
+    anh_goc = anh_goc.crop((0, 0, anh_goc.width, int(anh_goc.height * 0.93)))
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        import imageio_ffmpeg
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    ma_phien = lay_ma_phien() or "mac_dinh"
+    thu_muc = thu_muc_phien(ma_phien) / "files"
+    thu_muc.mkdir(exist_ok=True)
+    moc = datetime.now().strftime("%H%M%S")
+    file_nhac = thu_muc / f"nhac-{moc}.wav"
+    _tao_nhac_nen(file_nhac, 6)
+    thu_muc_khung = thu_muc / f"khung-{moc}"
+    thu_muc_khung.mkdir(exist_ok=True)
+    tong_khung, rong, cao = 72, 854, 480
+    font_nho = _font_video(20)
+    for i in range(tong_khung):
+        ti = i / (tong_khung - 1)
+        # zoom cham vao giua + lia ngang nhe (hieu ung Ken Burns)
+        ti_le = 1.0 - 0.16 * ti
+        be_rong = int(anh_goc.width * ti_le)
+        be_cao = int(be_rong * cao / rong)
+        if be_cao > anh_goc.height:
+            be_cao = anh_goc.height
+            be_rong = int(be_cao * rong / cao)
+        x0 = int((anh_goc.width - be_rong) * (0.35 + 0.3 * ti))
+        y0 = int((anh_goc.height - be_cao) / 2)
+        khung = anh_goc.crop((x0, y0, x0 + be_rong, y0 + be_cao))
+        khung = khung.resize((rong, cao), Image.LANCZOS)
+        ve = ImageDraw.Draw(khung, "RGBA")
+        ve.text((rong - 96, 18), "TU AI", font=font_nho,
+                fill=(255, 255, 255, 220))
+        khung.save(thu_muc_khung / f"{i:03d}.jpg", quality=88)
+    ten_file = f"video-{moc}.mp4"
+    lenh = [ffmpeg, "-y", "-framerate", "12",
+            "-i", str(thu_muc_khung / "%03d.jpg"),
+            "-i", str(file_nhac),
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24",
+            "-c:a", "aac", "-shortest", str(thu_muc / ten_file)]
+    try:
+        subprocess.run(lenh, check=True, capture_output=True, timeout=180)
+    finally:
+        shutil.rmtree(thu_muc_khung, ignore_errors=True)
+        file_nhac.unlink(missing_ok=True)
+    return ("Đã tạo video AI cho bạn, bấm phát để xem ngay:\n\n"
+            f"![Video AI TU AI tạo](/api/files/{ten_file})\n\n"
+            f"[Tải video xuống](/api/files/{ten_file})")
+
+
 def tao_video_ngan(noi_dung):
     """Video MP4 canh dep theo mo ta, nhac nen va tieng doc."""
     try:
@@ -750,6 +815,10 @@ def tao_video_ngan(noi_dung):
                       r"tạo cho tôi một video|tạo cho tôi video)\\s*",
                       "", chu, flags=re.IGNORECASE).strip() or chu
     thap = chu.lower()
+    try:
+        return _video_tu_anh_ai(chu, chu_hien, "nhạc" in thap)
+    except Exception:
+        pass  # anh AI loi thi dung canh ve bang code ben duoi
     canh_bien = any(k in thap for k in
                     ("mặt trời", "hoàng hôn", "biển", "bình minh", "sunset"))
     muon_nhac = any(k in thap for k in ("nhạc", "music", "du dương"))
